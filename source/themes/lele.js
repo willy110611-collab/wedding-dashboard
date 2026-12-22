@@ -1477,7 +1477,10 @@ ${S} .sw-n{font-weight:700}
       POSE3.sit = mix3(SIT3, { bp: 42, by: 13.6, hlu: 15, hru: 15, hlk: 0, hrk: 0, hla: 9, hra: 9, flu: 2, fru: 2, nk: -6, hp: 4 });
       POSE3.lie = mix3(LIE3, { by: 13.6, hlu: 15, hru: 15, hlk: 0, hrk: 0, hla: 10, hra: 10, flu: 52, fru: 48, flk: 0, frk: 0, fla: 2, fra: 2, frp: 1, nk: 14 });
       POSE3.sleep = mix3(POSE3.lie, { by: 13.6, nk: 62, hp: 8, hyaw: -26, nyaw: -20, hr: -14, earL: 12, earR: 12, look: 0, broll: 5 });
-      POSE3.bow = { bp: -24, by: 0, flu: 34, fru: 30, frp: 1, nk: 24, hp: -10, look: 0.5 };
+      POSE3.bow = { bp: -31, by: -0.4, hlu: -12, hru: -12, flu: 58, fru: 52, frp: 1, nk: 26, hp: -12, look: 0.5 };
+      /* stretching: chest on the floor, forearms flat far in front, hind legs straight and leaning back, rump the highest point; then he rolls forward and trails his hind legs */
+      POSE3.reach = { bp: -38, by: -0.8, hlu: -24, hru: -22, flu: 78, fru: 72, frp: 1, nk: 34, hp: -20, look: 0 };
+      POSE3.trail = { bp: 9, by: 3.2, hlu: -52, hru: -46, flu: -8, nk: -6, hp: -14, look: 0 };
       POSE3.eat = { bp: -15, by: 2, flu: 8, nk: 78, hp: 34, look: 0 };
       POSE3.dangle = mix3(POSE3.dangle, { pl: 0, frp: 1 });
       POSE3.roll = mix3(POSE3.roll, { pl: 0, frp: 1 });
@@ -1759,11 +1762,12 @@ ${S} .sw-n{font-weight:700}
       var s, c;
       runMode = !!run2;
       if (MODEL) {
-        /* three-legged gaits. Walk: hind legs alternate, the lone front leg hops while both hind paws are down, head up as it leaves, nodding as it lands.
+        /* three-legged gaits. Walk: a slow hop, read from the frames where he slows down (203-232): both hind paws down 0-.55, right one a touch first,
+           the lone front paw down .37-1.0, never airborne, quick short steps; the right front stays tucked. Head up as the front paw leaves, nodding as it lands.
            Run: read frame by frame from his video (q = 0 when the hind paws land, 7.5-8 frames a stride): hind paws down 0-.47, right one first,
            a short stretched flight, front paw down .57-.90, a short gathered flight. The hurt right front comes down beside the left one, only brushes the grass, and leaves last. Paws move back exactly as fast as he moves forward. */
         gaitOn = true; var v = clamp(speedU, 0, 220), S, be, bf, TAU = Math.PI * 2, q;
-        if (run2) { be = 0.47; bf = 0.55 - 0.22 * clamp((v - 95) / 65, 0, 1);   /* slower lope: the front paw stays down longer (.6 on the way back, .33 flat out) */ S = Math.min(23, be * Math.max(v, 55) / 3.8);   /* 3.8 strides a second, the pace counted in the video */ } else { S = 9.5 + 5 * clamp(v / 60, 0, 1); be = 0.66 - 0.12 * clamp(v / 60, 0, 1); bf = be + 0.02; }
+        if (run2) { be = 0.47; bf = 0.55 - 0.22 * clamp((v - 95) / 65, 0, 1);   /* slower lope: the front paw stays down longer (.6 on the way back, .33 flat out) */ S = Math.min(23, be * Math.max(v, 55) / 3.8);   /* 3.8 strides a second, the pace counted in the video */ } else { be = 0.56; bf = 0.63; S = be * Math.max(v, 12) / (2.5 + 0.9 * clamp(v / 55, 0, 1)); }
         ph += Math.max(du * be / S, run2 ? DT * 3.5 : 0) * TAU; q = ph / TAU; s = Math.sin(ph); c = Math.cos(ph);
         if (run2) {
           stride(GF.HL, q - 0.03, be, S, 5.2, 40); stride(GF.HR, q + 0.05, be, S, 5.2, 40); stride(GF.FL, q - 0.57, bf, S * bf / be, 7.4, 66);
@@ -1777,11 +1781,11 @@ ${S} .sw-n{font-weight:700}
           O.earL = -20 + (acc ? 74 : 112 + 50 * big) * Math.pow(fu, 1.35); O.earR = -22 + (acc ? 60 : 88 + 14 * big) * Math.pow(fr, 1.35); O.esw = -8;
           Tg.nk = 26; Tg.look = 0.12; mouth = 1; tl = 0.12 * s;
         } else {
-          var am = clamp(v / 22, 0.35, 1), hop = Math.cos(TAU * (q - 0.59));     /* +1 while the front paw is in the air */
-          stride(GF.HL, q, be, S, 3.2, 26); stride(GF.HR, q + 0.5, be, S, 3.2, 26); stride(GF.FL, q + 0.24, bf, S * bf / be, 3.8, 58);
-          O.bp = 2.6 * hop * am; O.by = 0.5 - 0.45 * Math.cos(2 * ph) * am; O.byaw = 2.4 * s * am; O.broll = (-1.2 + 2 * c) * am;
-          O.nk = -5 * hop * am; O.hp = 3.4 * Math.cos(TAU * (q - 0.66)) * am; O.hr = -1.5 * c * am; O.fru = 4 * hop * am; O.frk = 6 * hop * am;
-          O.earL = 4 + 5 * Math.cos(TAU * (q - 0.7)); O.earR = 4 + 5 * Math.cos(TAU * (q - 0.74)); O.esw = -6; if (Tg.look > 0.25) Tg.look = 0.25;
+          var am = clamp(v / 32, 0.3, 1), hop = Math.cos(TAU * (q - 0.18)), nod = Math.cos(TAU * (q - 0.58));     /* hop: +1 with the front paw at its highest; nod: +1 just after it lands */
+          stride(GF.HL, q - 0.07, be, S, 2.2 + 1.6 * am, 30); stride(GF.HR, q + 0.05, be, S, 2.2 + 1.6 * am, 30); stride(GF.FL, q - 0.37, bf, S * bf / be, 2.6 + 2.2 * am, 58);
+          O.bp = (0.8 + 4.6 * hop) * am; O.by = 0.5 - 0.6 * Math.cos(TAU * (q - 0.3)) * am; O.byaw = 1.2 * s * am; O.broll = (-1.2 - 1.4 * nod) * am;
+          O.nk = 5 * nod * am; O.hp = 3.2 * Math.cos(TAU * (q - 0.64)) * am; O.hr = 1.2 * nod * am; O.fru = 5 * hop * am; O.frk = 9 * Math.cos(TAU * (q - 0.3)) * am;
+          var fw = Math.pow(0.5 + 0.5 * Math.cos(TAU * (q - 0.56)), 1.4) * am; O.earL = -2 + 30 * fw; O.earR = -2 + 24 * fw; O.esw = -6; if (Tg.look > 0.25) Tg.look = 0.25;
         }
         return;
       } else if (run2) {
@@ -1817,7 +1821,7 @@ ${S} .sw-n{font-weight:700}
       o = o || {};
       var guard = 0;
       while (guard++ < 3000) {
-        var done = moveStep(tx, ty, o.sp || 46, !!o.run);
+        var done = moveStep(tx, ty, o.sp || 105, !!o.run);
         if (o.each) o.each();
         if (done) break;
         yield;
@@ -1846,7 +1850,7 @@ ${S} .sw-n{font-weight:700}
     Bh.enter = function* () {
       measure();
       place(-46 * S_, B.b - rand(4, 50)); hdg = pet.hd = Math.PI / 2;
-      yield* walkTo(B.l + rand(30, 96), pet.y, { sp: 70 });
+      yield* walkTo(B.l + rand(30, 96), pet.y, { sp: 125 });
       faceCam(24);
       yield* hold(0.6, function () { setTg('sit'); wag(22, 14); });
       yield* Bh.bark();
@@ -1855,7 +1859,7 @@ ${S} .sw-n{font-weight:700}
     };
     Bh.walk = function* () {
       var p = pickSpot();
-      yield* walkTo(p.x, p.y, { sp: rand(40, 58) });
+      yield* walkTo(p.x, p.y, { sp: rand(100, 128) });
       yield* hold(rand(0.5, 1.4), function () { setTg('stand'); });
     };
     Bh.zoom = function* () {
@@ -1901,7 +1905,7 @@ ${S} .sw-n{font-weight:700}
       var n = 2 + ((Math.random() * 2) | 0);
       for (var i = 0; i < n; i++) {
         var tx = clamp(pet.x + rand(-80, 80) * S_, B.l, B.r), ty = clamp(pet.y + rand(-34, 34) * S_, B.t, B.b);
-        yield* walkTo(tx, ty, { sp: 26, each: function () { sniffPose(); O.hp += 2.5 * Math.sin(T * 13); O.hyaw = 7 * Math.sin(T * 3.1); } });
+        yield* walkTo(tx, ty, { sp: 58, each: function () { sniffPose(); O.hp += 2.5 * Math.sin(T * 13); O.hyaw = 7 * Math.sin(T * 3.1); } });
         yield* hold(rand(0.5, 1.1), function (t) { setTg('stand'); sniffPose(); O.hp = 3 * Math.sin(t * 14); O.hyaw = 9 * Math.sin(t * 3); wag(10, 7); });
       }
     };
@@ -1935,7 +1939,7 @@ ${S} .sw-n{font-weight:700}
         grabBall();
         yield* hold(0.45, function () { setTg('stand'); Tg.hp = -8; Tg.jaw = 0.5; wag(28, 18); });
         var p = pickSpot();
-        yield* walkTo(p.x, p.y, { sp: 92, each: function () { Tg.hp = -6; Tg.jaw = 0.5; wag(24, 16); } });
+        yield* walkTo(p.x, p.y, { sp: 135, each: function () { Tg.hp = -6; Tg.jaw = 0.5; wag(24, 16); } });
         faceCam(rand(10, 30));
         yield* hold(0.6, function () { setTg('sit'); Tg.jaw = 0.5; wag(18, 12); });
         dropBall();
@@ -1952,7 +1956,7 @@ ${S} .sw-n{font-weight:700}
       s2f(bx, by, 0, fa);
       var gx = fa.x, gz = fa.z, a = dir > 0 ? 62 * D : -62 * D, dist = 33.5 * K, px = gx - Math.sin(a) * dist, pz = gz - Math.cos(a) * dist;
       f2s(px, 0, pz, sa);
-      yield* walkTo(sa.x, sa.y, { sp: 100 });
+      yield* walkTo(sa.x, sa.y, { sp: 130 });
       yield* turnTo(a, 0.9);
       yield* hold(0.4, function () { setTg('stand'); Tg.hp = 14; Tg.look = 0; wag(26, 16); });
       var n = 0;
@@ -1979,10 +1983,18 @@ ${S} .sw-n{font-weight:700}
     }
     function* wake() {
       yield* hold(0.7, function (t) { setTg('lie'); eyes = t < 0.4 ? 1 : 0; wag(0, 1); });
-      yield* hold(1.3, function (t, u) { setTg('bow'); Tg.bp = -28; Tg.nk = 20; Tg.hp = -24; Tg.look = 0; eyes = 1; mouth = u > 0.2 && u < 0.85 ? 2 : 0; wag(8, 6); });
-      yield* hold(0.4, function () { setTg('stand'); });
+      yield* stretch();
       yield* Bh.shake();
     }
+    function* stretch() {
+      /* sink slowly, lean back into it with a yawn and a small tremble, then forward over the front leg */
+      yield* hold(0.55, function (t, u) { setTg('bow'); Tg.look = 0; mouth = 0; });
+      yield* hold(1.9, function (t, u) { var p = Math.sin(Math.PI * Math.min(1, u * 1.15)); setTg('reach'); O.bp = -2.5 * p; O.hlu = O.hru = -5 * p; O.flu = O.fru = 6 * p; O.hp = -8 * p + 0.5 * p * Math.sin(t * 46); O.broll = 0.35 * p * Math.sin(t * 46); eyes = 1; mouth = u > 0.22 && u < 0.8 ? 2 : 0; Tg.earL = Tg.earR = -8; });
+      yield* hold(0.3, function () { setTg('stand'); });
+      yield* hold(1.05, function (t, u) { var p = Math.sin(Math.PI * u); setTg('trail'); O.hlu = -6 * p; O.hru = -5 * p; O.hp = -4 * p; eyes = u < 0.75 ? 1 : 0; mouth = 0; });
+      yield* hold(0.45, function () { setTg('stand'); mouth = 1; });
+    }
+    Bh.stretch = function* () { faceCam(48); yield* hold(0.3, function () { setTg('stand'); }); yield* stretch(); };
     function* circle(turns, R, sp) {
       var a0 = hdg, dirc = Math.random() < 0.5 ? 1 : -1, tot = turns * 6.283, a = 0, cx = pet.fx + Math.cos(a0) * R * dirc, cz = pet.fz - Math.sin(a0) * R * dirc;
       while (a < tot) {
@@ -1996,8 +2008,8 @@ ${S} .sw-n{font-weight:700}
     Bh.sleep = function* () {
       since.sleep = T;
       var p = pickSpot({ bottom: true });
-      yield* walkTo(p.x, p.y, { sp: 36 });
-      yield* circle(1.6, 9 * K, 44);
+      yield* walkTo(p.x, p.y, { sp: 84 });
+      yield* circle(1.6, 9 * K, 76);
       yield* turnTo((side() > 0 ? 50 : -50) * D, 0.8);
       yield* hold(0.8, function () { setTg('lie'); wag(4, 5); });
       yield* hold(1.1, function (t, u) { setTg('lie'); Tg.hp = -14; eyes = 1; mouth = u > 0.15 && u < 0.85 ? 2 : 0; wag(0, 1); });
@@ -2113,7 +2125,7 @@ ${S} .sw-n{font-weight:700}
     function runCleanups() { var c = cleanups; cleanups = []; for (var i = 0; i < c.length; i++) { try { c[i](); } catch (e) { } } }
     function start(name, arg) { runCleanups(); asleep = false; studio = null; genName = name; gen = Bh[name](arg); }
     function next() {
-      var opts = [['walk', 30], ['sit', 14], ['sniff', 9], ['pawup', 6], ['pant', 5], ['scratch', 5], ['shake', 3],
+      var opts = [['walk', 30], ['sit', 14], ['stretch', 6], ['sniff', 9], ['pawup', 6], ['pant', 5], ['scratch', 5], ['shake', 3],
         ['zoom', T - since.zoom > 30 ? 7 : 0], ['ball', T - since.ball > 26 ? 11 : 0], ['eat', T - since.eat > 70 ? 8 : 0],
         ['drink', T - since.drink > 60 ? 5 : 0], ['sleep', T - since.sleep > 80 ? 8 : 0]];
       var tot = 0, i;
@@ -2380,7 +2392,7 @@ ${S} .sw-n{font-weight:700}
       /* dev: run / walk on the spot and stop at stride phase q (0..1) */
       gaitAt: function (run2, q, hd, k, sp) {
         runCleanups(); stop(); manual = true; root.scale.setScalar(K * (k || 1)); DT = 1 / 60; studio = null; carrying = false; var goal = Math.ceil(ph / 6.2832) + 3 + q;
-        gen = (function* () { while (true) { hdg = pet.hd = (hd || 0) * D; hdgSnap = true; place(W / 2, VH * 0.6944); moved = (sp || (run2 ? (W < 600 ? 330 : 430) : 46)) * S_ * DT; gait(moved / K, run2); yield; } })();
+        gen = (function* () { while (true) { hdg = pet.hd = (hd || 0) * D; hdgSnap = true; place(W / 2, VH * 0.6944); moved = (sp || (run2 ? (W < 600 ? 330 : 430)   : 110)) * S_ * DT; gait(moved / K, run2); yield; } })();
         for (var n = 0; n < 900 && ph / 6.2832 < goal; n++) { T += DT; step(); } render(); return ph / 6.2832 % 1;
       },
       quality: function (pr) { prLock = true; PR = pr; renderer.setPixelRatio(PR); renderer.setSize(W, VH, false); },
