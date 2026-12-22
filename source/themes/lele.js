@@ -1471,7 +1471,7 @@ ${S} .sw-n{font-weight:700}
       HIPY = hipY; HIPZ = hipZ;   /* torso height in frameG is HIPY - by */
       INJ = 0; MODEL = true;      /* the injured front stance (right front held up) is the model's rest pose */
       /* sitting as in the studio photos: upright, rump down, hind legs folded forward, left front straight, right front lifted */
-      POSE3.sit = mix3(SIT3, { bp: 52, by: 13, flu: -52, flk: 0, fru: -30, frk: 40, hlu: 150, hru: 150, hlk: 110, hrk: 110, hla: 30, hra: 30 });
+      POSE3.sit = mix3(SIT3, { bp: 40, by: 9, flu: -40, flk: 0, fru: -18, frk: 30, hlu: 140, hru: 140, hlk: 115, hrk: 115, hla: 28, hra: 28, nk: 8 });
       POSE3.paw = mix3(POSE3.sit, { fru: 70, frk: 60, fra: -8, hr: -8, look: 0.95 });
       POSE3.scratch = mix3(POSE3.sit, { hru: 170, hrk: 70, hra: 34, hr: -22, hyaw: -18, hp: 6, broll: -7, look: 0 });
       [legFL, legFR, legHL, legHR].forEach(function (L) { L.low.position.y = -LU; });
@@ -1479,11 +1479,13 @@ ${S} .sw-n{font-weight:700}
       skull.position.copy(sk);
       earL.position.copy(P.earL).sub(P.head).sub(sk); earR.position.set(-earL.position.x, earL.position.y, earL.position.z);
       jawG.position.copy(P.jaw).sub(P.head).sub(sk);
+      /* his tongue: a soft pink tip at the front of the model's mouth, sized to the model's head */
+      var tk = headR / 15 * 1.25; tongueG.scale.set(tk, tk, tk); tongueG.position.set(0, -headR * 0.05, headR * 0.62); tongueG.userData.k = tk;
       var eye = P.eyeL.clone().sub(P.head).sub(sk), headR = P.headC.distanceTo(P.eyeL) * 1.15;
       /* drop the procedural fur and face; keep accessories, the held ball and the closed-eye arcs */
       var drop = [];
       root.traverse(function (o) { if (o.isInstancedMesh) drop.push(o); });
-      [eyeL.ball, eyeR.ball, tongue, lips, collar, tag].forEach(function (o) { drop.push(o); });
+      [eyeL.ball, eyeR.ball, lips, collar, tag].forEach(function (o) { drop.push(o); });
       skull.children.forEach(function (o) { if (o.isMesh && o !== heldMesh && (o.material === noseMat || o.material === nostMat || o.material === mouthMat)) drop.push(o); });
       for (i = 0; i < drop.length; i++) if (drop[i].parent) drop[i].parent.remove(drop[i]);
       /* closed eyes: a fur-coloured lid under each arc, on the model's own eyes */
@@ -1675,7 +1677,7 @@ ${S} .sw-n{font-weight:700}
         O.hlu = O.hru = -2 + 38 * Math.sin(ph + 2.8); O.hlk = O.hrk = 40 * Math.max(0, Math.cos(ph + 2.8));
         O.flu = 6 + 40 * s; O.flk = 46 * Math.max(0, c); O.fru = 4 * s; O.frk = 6 * Math.max(0, c);
         O.bp = 9 * Math.sin(ph + 1.2); O.lift = 6 * Math.max(0, Math.sin(ph + 0.9)); O.by = 1.2 * Math.sin(ph + 2.6); O.broll = -2;
-        O.earL = 18 + 14 * Math.sin(ph * 2); O.earR = 18 + 14 * Math.sin(ph * 2 + 0.6); O.esw = -30; O.hp = 4 * s;
+        O.earL = 26 + 22 * Math.sin(ph + 1.6); O.earR = 26 + 22 * Math.sin(ph + 1.9); O.esw = -30; O.hp = -3 * Math.sin(ph + 0.9);   /* ears fly up at the top of each bound, head held level */
         Tg.nk = 30; Tg.look = 0.12; mouth = 1; tl = 0.14 * s;
       } else if (run2) {
         ph += du * 0.105; s = Math.sin(ph);
@@ -2053,7 +2055,7 @@ ${S} .sw-n{font-weight:700}
       jawG.rotation.x = clamp(P.jaw, 0, 1.15) * 0.6;
       var tg = clamp(P.tng, 0, 1.2);
       tongueG.visible = tg > 0.04;
-      if (tongueG.visible) { tongueG.rotation.set(tg * 0.95 - clamp(P.jaw, 0, 1) * 0.35, tr * D, 0); tongueG.scale.set(1, 1, Math.max(0.1, (0.3 + 0.7 * tg) * (1 + tl))); }
+      if (tongueG.visible) { tongueG.rotation.set(tg * 0.95 - clamp(P.jaw, 0, 1) * 0.35, tr * D, 0); var tk0 = tongueG.userData.k || 1; tongueG.scale.set(tk0, tk0, tk0 * Math.max(0.1, (0.3 + 0.7 * tg) * (1 + tl))); }
       lips.visible = P.jaw < 0.3;
       /* eyes */
       var want = eyes === 0 ? 1 : 0; eyeOpen += (want - eyeOpen) * Math.min(1, DT * 30);
@@ -2109,6 +2111,7 @@ ${S} .sw-n{font-weight:700}
         if (r.done) { runCleanups(); gen = null; }
       }
       if (mouth === 1) { Tg.jaw = Math.max(Tg.jaw, 0.55); Tg.tng = 1; } else if (mouth === 2) { Tg.jaw = 1.1; Tg.tng = 0.4; }
+      else if (MODEL && !asleep && eyes !== 1) { Tg.tng = Math.max(Tg.tng, 0.55); tl = tl || 0.06 * Math.sin(T * 2.3); }   /* 樂樂 nearly always has the tip of his tongue out */
       ballStep(); bowlStep();
       /* springs: a touch of overshoot so poses settle with weight */
       for (i = 0; i < NCH; i++) {
