@@ -1451,7 +1451,7 @@ ${S} .sw-n{font-weight:700}
     var BONE_GROUP = { torso: 'torso', tail: 'tailG', neck: 'neckG', head: 'skull', earL: 'earL', earR: 'earR', jaw: 'jawG',
       tongue: 'tongueB' };
     /* legs of the model: three real segments each (shoulder/hip - elbow/stifle - wrist/hock - paw), solved by IK so paws stay planted */
-    var IK = null, GA = 0, gaitOn = false, GF = { FL: [0, 0, 0], HL: [0, 0, 0], HR: [0, 0, 0] }, tongueB = grp(jawG), shells = [];
+    var IK = null, GA = 0, gaitOn = false, RG = 0, GF = { FL: [0, 0, 0], FR: [0, 0, 0], HL: [0, 0, 0], HR: [0, 0, 0] }, tongueB = grp(jawG), shells = [];
     function useModel(g) {
       var legs = { FL: legFL, FR: legFR, HL: legHL, HR: legHR }, i, bones = {}, P = {};
       var model = g.scene; frameG.add(model);
@@ -1571,7 +1571,7 @@ ${S} .sw-n{font-weight:700}
     function basis(d, out) { kY.copy(d).normalize(); kX.set(1, 0, 0).addScaledVector(kY, -kY.x).normalize(); kZ.crossVectors(kX, kY); return out.makeBasis(kX, kY, kZ); }
     function aim(g, at, rest, dir) { g.position.copy(at); basis(rest, mA).transpose(); basis(dir, mB).multiply(mA); g.quaternion.setFromRotationMatrix(mB); }
     function legIK(n, u, k, a, plant) {
-      var L = IK[n], l = L.H / 2, held = L.front && L.side < 0 ? 1 - clamp(Pf.frp, 0, 1) : 0, ga = n === 'FR' ? 0 : GA, gf = GF[n], gnd = 1.3 - RP, up = Math.cos(Pf.roll * D) > 0.6;
+      var L = IK[n], l = L.H / 2, ga = n === 'FR' ? GA * RG : GA, held = L.front && L.side < 0 ? (1 - clamp(Pf.frp, 0, 1)) * (1 - ga) : 0, gf = GF[n], gnd = 1.3 - RP, up = Math.cos(Pf.roll * D) > 0.6;
       kH.copy(L.A).sub(IK.T).applyQuaternion(torso.quaternion).add(torso.position);
       /* where the paw wants to be: under its own joint, swung by the pose's angles */
       kE.set(L.E.x + L.side * 2 * l * Math.sin(a * D), kH.y - L.H + 2 * l - l * Math.cos(u * D) - l * Math.cos((u - k) * D), kH.z + L.E.z - L.A.z + l * Math.sin(u * D) + l * Math.sin((u - k) * D));
@@ -1592,6 +1592,7 @@ ${S} .sw-n{font-weight:700}
       if (up && kB.y < gnd + 0.6) kB.y = gnd + 0.6;
       aim(L.g[2], kC, L.d[2], kP); kD.copy(kB).sub(kH); aim(L.g[0], kH, L.d[0], kD); kD.copy(kC).sub(kB); aim(L.g[1], kB, L.d[1], kD);
     }
+    function bump(q, at, w) { var d = q - at; d -= Math.round(d); return Math.abs(d) < w ? 0.5 + 0.5 * Math.cos(Math.PI * d / w) : 0; }
     /* one leg through a stride: p 0..1, stance share be, stride length S, paw lift h -> [z, y, paw angle] */
     function stride(out, p, be, S, h, curl) {
       p -= Math.floor(p);
@@ -1626,6 +1627,7 @@ ${S} .sw-n{font-weight:700}
     }
     var NCH = CH3.length, cur = {}, vel = {}, Tg = {}, O = {}, Pf = {}, ci;
     for (ci = 0; ci < NCH; ci++) { cur[CH3[ci]] = BASE3[CH3[ci]]; vel[CH3[ci]] = 0; Tg[CH3[ci]] = BASE3[CH3[ci]]; O[CH3[ci]] = 0; Pf[CH3[ci]] = BASE3[CH3[ci]]; }
+    
     var pet = { x: -50, y: 300, fx: 0, fz: 0, hd: Math.PI / 2 }, hdg = Math.PI / 2, hdgV = 0, hdgSnap = false, moved = 0, speedU = 0, runMode = false, turnPh = 0;
     var mouth = 0, eyes = 0, eyeOpen = 1, wagA = 5, wagS = 5, wagPh = 0, ph = 0, blinkAt = 2.5, heldBall = false, asleep = false, tl = 0, tr = 0, breath = 2.4;
     var gen = null, genName = '', cleanups = [], lastB = '', since = { ball: -99, eat: -99, drink: -99, sleep: -20, zoom: -30 };
@@ -1758,18 +1760,21 @@ ${S} .sw-n{font-weight:700}
       runMode = !!run2;
       if (MODEL) {
         /* three-legged gaits. Walk: hind legs alternate, the lone front leg hops while both hind paws are down, head up as it leaves, nodding as it lands.
-           Run: three-beat gallop - hind pair (slightly split), then the front leg, then a moment in the air. Paws move back exactly as fast as he moves forward. */
-        gaitOn = true; var v = clamp(speedU, 0, 160), S, be, bf, TAU = Math.PI * 2, q;
-        if (run2) { be = 0.4; bf = 0.42; S = be * Math.max(v, 55) / 3.8;   /* 3.8 strides a second, the pace counted in the video */ } else { S = 9.5 + 5 * clamp(v / 60, 0, 1); be = 0.66 - 0.12 * clamp(v / 60, 0, 1); bf = be + 0.02; }
-        ph += du * be / S * TAU; q = ph / TAU; s = Math.sin(ph); c = Math.cos(ph);
+           Run: read frame by frame from his video (q = 0 when the hind paws land, 7.5-8 frames a stride): hind paws down 0-.47, right one first,
+           a short stretched flight, front paw down .57-.90, a short gathered flight. The hurt right front comes down beside the left one, only brushes the grass, and leaves last. Paws move back exactly as fast as he moves forward. */
+        gaitOn = true; var v = clamp(speedU, 0, 220), S, be, bf, TAU = Math.PI * 2, q;
+        if (run2) { be = 0.47; bf = 0.55 - 0.22 * clamp((v - 95) / 65, 0, 1);   /* slower lope: the front paw stays down longer (.6 on the way back, .33 flat out) */ S = Math.min(23, be * Math.max(v, 55) / 3.8);   /* 3.8 strides a second, the pace counted in the video */ } else { S = 9.5 + 5 * clamp(v / 60, 0, 1); be = 0.66 - 0.12 * clamp(v / 60, 0, 1); bf = be + 0.02; }
+        ph += Math.max(du * be / S, run2 ? DT * 3.5 : 0) * TAU; q = ph / TAU; s = Math.sin(ph); c = Math.cos(ph);
         if (run2) {
-          stride(GF.HL, q, be, S, 4.6, 32); stride(GF.HR, q + 0.9, be, S, 4.6, 32); stride(GF.FL, q + 0.56, bf, S * bf / be, 5.4, 60);
-          O.by = 1.4; O.lift = 3.4 * Math.max(0, Math.cos(TAU * (q - 0.9))); O.bp = 7 * Math.sin(TAU * (q - 0.1)); O.broll = -1.5; O.byaw = 1.5 * s;
-          O.hp = -4.5 * Math.sin(TAU * (q - 0.14)); O.fru = 7 * Math.sin(TAU * (q - 0.2)); O.frk = 10 + 10 * c;
+          stride(GF.HL, q - 0.03, be, S, 5.2, 40); stride(GF.HR, q + 0.05, be, S, 5.2, 40); stride(GF.FL, q - 0.57, bf, S * bf / be, 7.4, 66);
+          stride(GF.FR, q - 0.6, bf + 0.05, S * (bf + 0.05) / be, 6.8, 74); GF.FR[1] += 0.45; GF.FR[0] -= 0.8;
+          O.by = 1.4 + 0.9 * Math.cos(TAU * (q - 0.1)); O.lift = 2 * bump(q, 0.52, 0.1) + 1.3 * bump(q, 0.95, 0.08);
+          O.bp = 1 + 10 * Math.cos(TAU * (q - 0.2)); O.broll = -1.5 - 1.5 * Math.cos(TAU * (q - 0.7)); O.byaw = 1.5 * s;
+          O.nk = 6 * Math.cos(TAU * (q - 0.74)); O.hp = 3.5 * Math.cos(TAU * (q - 0.74));
           /* ears, measured frame by frame from the video (8 frames a stride): they hang as he rises and fly up just after the front paw lands;
              his left one flips past the top of his head, higher on every other stride, the right one reaches about level */
-          var fu = 0.5 + 0.5 * Math.cos(TAU * (q - 0.6)), fr = 0.5 + 0.5 * Math.cos(TAU * (q - 0.64)), big = 0.5 + 0.5 * Math.cos(Math.PI * (q - 0.6));
-          O.earL = -20 + (acc ? 74 : 112 + 50 * big) * Math.pow(fu, 1.35); O.earR = -22 + (acc ? 60 : 76 + 14 * big) * Math.pow(fr, 1.35); O.esw = -8;
+          var fu = 0.5 + 0.5 * Math.cos(TAU * (q - 0.69)), fr = 0.5 + 0.5 * Math.cos(TAU * (q - 0.7)), big = 0.5 + 0.5 * Math.cos(Math.PI * (q - 0.69));
+          O.earL = -20 + (acc ? 74 : 112 + 50 * big) * Math.pow(fu, 1.35); O.earR = -22 + (acc ? 60 : 88 + 14 * big) * Math.pow(fr, 1.35); O.esw = -8;
           Tg.nk = 26; Tg.look = 0.12; mouth = 1; tl = 0.12 * s;
         } else {
           var am = clamp(v / 22, 0.35, 1), hop = Math.cos(TAU * (q - 0.59));     /* +1 while the front paw is in the air */
@@ -1857,7 +1862,7 @@ ${S} .sw-n{font-weight:700}
       since.zoom = T;
       yield* hold(0.4, function () { setTg('bow'); wag(32, 22); mouth = 1; });
       var n = 3 + ((Math.random() * 3) | 0);
-      for (var i = 0; i < n; i++) { var p = pickSpot({ far: true }); yield* walkTo(p.x, p.y, { sp: 270, run: true }); }
+      for (var i = 0; i < n; i++) { var p = pickSpot({ far: true }); yield* walkTo(p.x, p.y, { sp: (W < 600 ? 330 : 430), run: true }); }
       yield* Bh.pant();
     };
     Bh.sit = function* () {
@@ -1914,7 +1919,7 @@ ${S} .sw-n{font-weight:700}
           if (d < reach + 5) {
             pet.hd = Math.atan2(-dx, -dz); setTg(ball.drag ? 'bow' : 'stand'); Tg.look = 0.9; wag(30, 22); mouth = 1; if (ball.drag) O.lift = Math.abs(Math.sin(T * 9)) * 4;
             if (d < reach - 6) { pet.fx += dx / d * 30 * DT; pet.fz += dz / d * 30 * DT; moved = 30 * DT; gait(0.6, false); }
-          } else { moveF(bx + dx / d * reach, bz + dz / d * reach, d > 80 * S_ ? 250 : 125, d > 80 * S_); Tg.look = 0.8; }
+          } else { moveF(bx + dx / d * reach, bz + dz / d * reach, d > 80 * S_ ? (MODEL ? (W < 600 ? 330 : 400) : 250) : 125, d > 80 * S_); Tg.look = 0.8; }
           yield;
         }
         if (!ball.on) break;
@@ -2216,7 +2221,7 @@ ${S} .sw-n{font-weight:700}
         else if (MODEL && (k === 'pl' || k === 'frp' || k === 'hrp')) spring(k, Tg[k], 12, 1); else spring(k, Tg[k], MODEL ? 11 : 14, MODEL ? 0.9 : 0.78);
         Pf[k] = cur[k] + O[k];
       }
-      GA += ((gaitOn ? 1 : 0) - GA) * (1 - Math.exp(-DT * 11)); if (!gaitOn && GA < 0.004) GA = 0;
+      GA += ((gaitOn ? 1 : 0) - GA) * (1 - Math.exp(-DT * 11)); RG += ((runMode ? 1 : 0) - RG) * (1 - Math.exp(-DT * 9)); if (!gaitOn && GA < 0.004) GA = 0;
       /* heading */
       var dh = angd(pet.hd, hdg), oh = hdg;
       if (hdgSnap) hdg = pet.hd; else hdg += dh * (1 - Math.exp(-DT * (runMode ? 11 : MODEL ? 6 : 8)));
@@ -2368,14 +2373,14 @@ ${S} .sw-n{font-weight:700}
         if (window.WeddingThemes.lele.pet === api) window.WeddingThemes.lele.pet = null;
       },
       play: function (name, arg) { if (!dead && !reduce && Bh[name]) { carrying = false; start(name, arg); } },
-      state: function () { return { name: genName, x: pet.x, y: pet.y, hx: head.x, hy: head.y, asleep: asleep, acc: acc, ears: [ear.l + (IK ? 32 : 20), ear.r + (IK ? 32 : 20)], stride: ph / 6.2832, ball: ball.on, bx: ball.x, by: ball.y, held: heldBall, shown: shown, running: !!raf, curls: curlCount }; },
+      state: function () { return { name: genName, x: pet.x, y: pet.y, hx: head.x, hy: head.y, asleep: asleep, acc: acc, ears: [ear.l + (IK ? 32 : 20), ear.r + (IK ? 32 : 20)], stride: ph / 6.2832, ball: ball.on, bx: ball.x, by: ball.y, held: heldBall, shown: shown, v: speedU, bp: Pf.bp, lift: Pf.lift, paws: { HL: GF.HL.slice(), HR: GF.HR.slice(), FL: GF.FL.slice(), FR: GF.FR.slice() }, running: !!raf, curls: curlCount }; },
       /* dev / character-sheet helpers */
       perf: function () { return { frames: perf.n, frameMs: perf.dt, cpuMs: perf.cpu, maxMs: perf.max, pixelRatio: PR, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, curls: curlCount }; },
       tick: function (sec) { if (dead) return; manual = true; stop(); DT = 1 / 60; for (var n = Math.round(sec * 60); n > 0; n--) { T += DT; step(); } render(); },
       /* dev: run / walk on the spot and stop at stride phase q (0..1) */
       gaitAt: function (run2, q, hd, k, sp) {
         runCleanups(); stop(); manual = true; root.scale.setScalar(K * (k || 1)); DT = 1 / 60; studio = null; carrying = false; var goal = Math.ceil(ph / 6.2832) + 3 + q;
-        gen = (function* () { while (true) { hdg = pet.hd = (hd || 0) * D; hdgSnap = true; place(W / 2, VH * 0.6944); moved = (sp || (run2 ? 270 : 46)) * S_ * DT; gait(moved / K, run2); yield; } })();
+        gen = (function* () { while (true) { hdg = pet.hd = (hd || 0) * D; hdgSnap = true; place(W / 2, VH * 0.6944); moved = (sp || (run2 ? (W < 600 ? 330 : 430) : 46)) * S_ * DT; gait(moved / K, run2); yield; } })();
         for (var n = 0; n < 900 && ph / 6.2832 < goal; n++) { T += DT; step(); } render(); return ph / 6.2832 % 1;
       },
       quality: function (pr) { prLock = true; PR = pr; renderer.setPixelRatio(PR); renderer.setSize(W, VH, false); },
