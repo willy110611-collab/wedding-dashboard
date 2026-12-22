@@ -1086,7 +1086,7 @@ ${S} .sw-n{font-weight:700}
         if (window.WeddingThemes.lele.pet === api) window.WeddingThemes.lele.pet = null;
       },
       play: function (name, arg) { if (!dead && !reduce && Bh[name]) { carrying = false; start(name, arg); } },
-      state: function () { return { name: genName, x: pet.x, y: pet.y, asleep: asleep, acc: acc, ball: ball.on, held: heldBall, shown: shown }; }
+      state: function () { return { name: genName, x: pet.x, y: pet.y, asleep: asleep, acc: acc, ears: [ear.l + 20, ear.r + 20], stride: ph / 6.2832, ball: ball.on, held: heldBall, shown: shown }; }
     };
     window.WeddingThemes.lele.pet = api;
     return api;
@@ -1498,7 +1498,7 @@ ${S} .sw-n{font-weight:700}
       skull.children.forEach(function (o) { if (o.isMesh && o !== heldMesh && (o.material === noseMat || o.material === nostMat || o.material === mouthMat)) drop.push(o); });
       for (i = 0; i < drop.length; i++) if (drop[i].parent) drop[i].parent.remove(drop[i]);
       /* closed eyes: a fur-coloured lid under each arc, on the model's own eyes */
-      var lidMat = std('#B96F43', 1), er = 1.5;
+      var lidMat = std('#B96F43', 1), er = 1.08;
       [[eyeL, 1], [eyeR, -1]].forEach(function (e) {
         e[0].g.position.set(e[1] * Math.abs(eye.x), eye.y, eye.z); e[0].g.rotation.y = e[1] * 0.3;
         e[0].lid = mesh(e[0].g, ballGeo, lidMat, 0, 0, 0, er, er, er); e[0].lid.visible = false;
@@ -1511,8 +1511,8 @@ ${S} .sw-n{font-weight:700}
       bow2.scale.setScalar(1); bow2.position.set(0, -0.6, 7.2);
       heldMesh.position.set(0, jawG.position.y - 2, jawG.position.z + 6);
       /* pose the procedural rig at rest, then hang each bone on its group without moving it */
-      var hd0 = hdg; hdg = 0; pet.fx = pet.fz = 0;
-      applyRig(); hdg = hd0;
+      var hd0 = hdg; hdg = 0; pet.fx = pet.fz = 0; ear.l = ear.r = 55;   /* the ears are modelled held out sideways, so they are free flaps */
+      applyRig(); hdg = hd0; ear.l = ear.r = 0;
       root.updateMatrixWorld(true);
       /* leg segments: one group per segment, unrotated at rest, all in the body's rolling frame */
       IK = {}; var host = legFL.g.parent;
@@ -1760,7 +1760,7 @@ ${S} .sw-n{font-weight:700}
         /* three-legged gaits. Walk: hind legs alternate, the lone front leg hops while both hind paws are down, head up as it leaves, nodding as it lands.
            Run: three-beat gallop - hind pair (slightly split), then the front leg, then a moment in the air. Paws move back exactly as fast as he moves forward. */
         gaitOn = true; var v = clamp(speedU, 0, 160), S, be, bf, TAU = Math.PI * 2, q;
-        if (run2) { S = 11.5 + 3 * clamp(v / 110, 0, 1); be = 0.4; bf = 0.42; } else { S = 9.5 + 5 * clamp(v / 60, 0, 1); be = 0.66 - 0.12 * clamp(v / 60, 0, 1); bf = be + 0.02; }
+        if (run2) { be = 0.4; bf = 0.42; S = be * Math.max(v, 55) / 3.8;   /* 3.8 strides a second, the pace counted in the video */ } else { S = 9.5 + 5 * clamp(v / 60, 0, 1); be = 0.66 - 0.12 * clamp(v / 60, 0, 1); bf = be + 0.02; }
         ph += du * be / S * TAU; q = ph / TAU; s = Math.sin(ph); c = Math.cos(ph);
         if (run2) {
           stride(GF.HL, q, be, S, 4.6, 32); stride(GF.HR, q + 0.9, be, S, 4.6, 32); stride(GF.FL, q + 0.56, bf, S * bf / be, 5.4, 60);
@@ -1769,7 +1769,7 @@ ${S} .sw-n{font-weight:700}
           /* ears, measured frame by frame from the video (8 frames a stride): they hang as he rises and fly up just after the front paw lands;
              his left one flips past the top of his head, higher on every other stride, the right one reaches about level */
           var fu = 0.5 + 0.5 * Math.cos(TAU * (q - 0.6)), fr = 0.5 + 0.5 * Math.cos(TAU * (q - 0.64)), big = 0.5 + 0.5 * Math.cos(Math.PI * (q - 0.6));
-          O.earL = -8 + (112 + 50 * big) * Math.pow(fu, 1.35); O.earR = -8 + (92 + 18 * big) * Math.pow(fr, 1.35); O.esw = -8;
+          O.earL = -20 + (acc ? 74 : 112 + 50 * big) * Math.pow(fu, 1.35); O.earR = -22 + (acc ? 60 : 76 + 14 * big) * Math.pow(fr, 1.35); O.esw = -8;
           Tg.nk = 26; Tg.look = 0.12; mouth = 1; tl = 0.12 * s;
         } else {
           var am = clamp(v / 22, 0.35, 1), hop = Math.cos(TAU * (q - 0.59));     /* +1 while the front paw is in the air */
@@ -2145,7 +2145,7 @@ ${S} .sw-n{font-weight:700}
       var sn = Math.sin((P.nk + NA) * D) * LN;
       headG.position.set(neckG.position.x + sn * Math.sin(P.nyaw * D), neckG.position.y + Math.cos((P.nk + NA) * D) * LN, neckG.position.z + sn * Math.cos(P.nyaw * D));
       headG.rotation.set(P.hp * D - lookP, (P.hyaw + P.nyaw * 0.6) * D + lookY, P.hr * D);
-      earL.rotation.set(ear.s * D, 0, (20 + ear.l) * D); earR.rotation.set(ear.s * D, 0, -(20 + ear.r) * D);
+      var eo = IK ? 32 : 20;   /* his ears stand a little away from the cheeks, as in the photos */ earL.rotation.set(ear.s * D, 0, (eo + ear.l) * D); earR.rotation.set(ear.s * D, 0, -(eo + ear.r) * D);
       jawG.rotation.x = clamp(P.jaw, 0, 1.15) * (MODEL ? 0.26 : 0.6);
       var tg = clamp(P.tng, 0, 1.2);
       tongueG.visible = !MODEL && tg > 0.04;
@@ -2368,7 +2368,7 @@ ${S} .sw-n{font-weight:700}
         if (window.WeddingThemes.lele.pet === api) window.WeddingThemes.lele.pet = null;
       },
       play: function (name, arg) { if (!dead && !reduce && Bh[name]) { carrying = false; start(name, arg); } },
-      state: function () { return { name: genName, x: pet.x, y: pet.y, hx: head.x, hy: head.y, asleep: asleep, acc: acc, ball: ball.on, bx: ball.x, by: ball.y, held: heldBall, shown: shown, running: !!raf, curls: curlCount }; },
+      state: function () { return { name: genName, x: pet.x, y: pet.y, hx: head.x, hy: head.y, asleep: asleep, acc: acc, ears: [ear.l + (IK ? 32 : 20), ear.r + (IK ? 32 : 20)], stride: ph / 6.2832, ball: ball.on, bx: ball.x, by: ball.y, held: heldBall, shown: shown, running: !!raf, curls: curlCount }; },
       /* dev / character-sheet helpers */
       perf: function () { return { frames: perf.n, frameMs: perf.dt, cpuMs: perf.cpu, maxMs: perf.max, pixelRatio: PR, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, curls: curlCount }; },
       tick: function (sec) { if (dead) return; manual = true; stop(); DT = 1 / 60; for (var n = Math.round(sec * 60); n > 0; n--) { T += DT; step(); } render(); },
