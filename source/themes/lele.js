@@ -1142,9 +1142,9 @@ ${S} .sw-n{font-weight:700}
 
   /* pose channels of the 3D rig (degrees / model units; the model is ~62 units tall) */
   var CH3 = ['by', 'bp', 'roll', 'lift', 'sx', 'sy', 'byaw', 'broll', 'flu', 'flk', 'fla', 'fru', 'frk', 'fra', 'hlu', 'hlk', 'hla', 'hru', 'hrk', 'hra',
-    'nk', 'nyaw', 'hyaw', 'hp', 'hr', 'earL', 'earR', 'esw', 'tail', 'tyaw', 'jaw', 'tng', 'look'];
+    'nk', 'nyaw', 'hyaw', 'hp', 'hr', 'earL', 'earR', 'esw', 'tail', 'tyaw', 'jaw', 'tng', 'look', 'pl', 'frp', 'hrp'];
   var BASE3 = {}; CH3.forEach(function (k) { BASE3[k] = 0; });
-  BASE3.sx = 1; BASE3.sy = 1; BASE3.nk = 16; BASE3.tail = 20; BASE3.look = 0.5; BASE3.hla = 3; BASE3.hra = 3;
+  BASE3.sx = 1; BASE3.sy = 1; BASE3.nk = 16; BASE3.tail = 20; BASE3.look = 0.5; BASE3.hla = 3; BASE3.hra = 3; BASE3.pl = 1; BASE3.hrp = 1;
   var SIT3 = { by: 12, bp: 38, hlu: 100, hlk: 95, hru: 100, hrk: 95, hla: 36, hra: 36, nk: 4, tail: 48, look: 0.9 };
   var LIE3 = { by: 14.3, hlu: 95, hlk: 150, hru: 95, hrk: 150, hla: 30, hra: 30, flu: 84, fru: 84, flk: 4, frk: 4, fla: 7, fra: 7, nk: 34, tail: 66, look: 0.7 };
   function mix3(a, b) { var o = {}, k; for (k in a) o[k] = a[k]; for (k in b) o[k] = b[k]; return o; }
@@ -1449,7 +1449,9 @@ ${S} .sw-n{font-weight:700}
        every other pivot (shoulders, knees, neck, head, ears, jaw, tail) is read from the bones themselves.
        Helper bones (no weights): headC = middle of the head, eyeL = his left eye. */
     var BONE_GROUP = { torso: 'torso', tail: 'tailG', neck: 'neckG', head: 'skull', earL: 'earL', earR: 'earR', jaw: 'jawG',
-      FLu: 'FL.g', FLl: 'FL.low', FRu: 'FR.g', FRl: 'FR.low', HLu: 'HL.g', HLl: 'HL.low', HRu: 'HR.g', HRl: 'HR.low' };
+      tongue: 'tongueB' };
+    /* legs of the model: three real segments each (shoulder/hip - elbow/stifle - wrist/hock - paw), solved by IK so paws stay planted */
+    var IK = null, GA = 0, gaitOn = false, GF = { FL: [0, 0, 0], HL: [0, 0, 0], HR: [0, 0, 0] }, tongueB = grp(jawG), shells = [];
     function useModel(g) {
       var legs = { FL: legFL, FR: legFR, HL: legHL, HR: legHR }, i, bones = {}, P = {};
       var model = g.scene; frameG.add(model);
@@ -1457,7 +1459,7 @@ ${S} .sw-n{font-weight:700}
         if (o.isBone) bones[o.name] = o;
         if (o.isMesh) { o.frustumCulled = false; if (o.material) { o.material.metalness = 0; o.material.roughness = Math.max(0.8, o.material.roughness || 0); } }
       });
-      ['torso', 'FLu', 'FLl', 'HLu', 'HLl', 'tail', 'neck', 'head', 'headC', 'earL', 'jaw', 'eyeL'].forEach(function (n) {
+      ['torso', 'FLu', 'FLl', 'FLp', 'HLu', 'HLl', 'HLp', 'tongue', 'tail', 'neck', 'head', 'headC', 'earL', 'jaw', 'eyeL'].forEach(function (n) {
         if (!bones[n]) throw new Error('lele.glb has no bone ' + n);
       });
       root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); frameG.position.set(0, 0, 0); frameG.scale.set(1, 1, 1);
@@ -1470,17 +1472,24 @@ ${S} .sw-n{font-weight:700}
       LN = Math.hypot(dy, dz); NA = Math.atan2(dz, dy) / D - BASE3.nk;
       HIPY = hipY; HIPZ = hipZ;   /* torso height in frameG is HIPY - by */
       INJ = 0; MODEL = true;      /* the injured front stance (right front held up) is the model's rest pose */
-      /* sitting as in the studio photos: upright, rump down, hind legs folded forward, left front straight, right front lifted */
-      POSE3.sit = mix3(SIT3, { bp: 40, by: 9, flu: -40, flk: 0, fru: -18, frk: 30, hlu: 140, hru: 140, hlk: 115, hrk: 115, hla: 28, hra: 28, nk: 8 });
-      POSE3.paw = mix3(POSE3.sit, { fru: 70, frk: 60, fra: -8, hr: -8, look: 0.95 });
-      POSE3.scratch = mix3(POSE3.sit, { hru: 170, hrk: 70, hra: 34, hr: -22, hyaw: -18, hp: 6, broll: -7, look: 0 });
+      K *= 1.7; root.scale.setScalar(K); heldMesh.scale.multiplyScalar(1 / 1.7);   /* he reads better a little larger on the page */
+      /* poses for the model. Paws are planted by IK (pl), the healed right front leg (frp 0) stays tucked unless he lies down */
+      POSE3.sit = mix3(SIT3, { bp: 42, by: 13.6, hlu: 15, hru: 15, hlk: 0, hrk: 0, hla: 9, hra: 9, flu: 2, fru: 2, nk: -6, hp: 4 });
+      POSE3.lie = mix3(LIE3, { by: 13.6, hlu: 15, hru: 15, hlk: 0, hrk: 0, hla: 10, hra: 10, flu: 52, fru: 48, flk: 0, frk: 0, fla: 2, fra: 2, frp: 1, nk: 14 });
+      POSE3.sleep = mix3(POSE3.lie, { by: 13.6, nk: 62, hp: 8, hyaw: -26, nyaw: -20, hr: -14, earL: 12, earR: 12, look: 0, broll: 5 });
+      POSE3.bow = { bp: -24, by: 0, flu: 34, fru: 30, frp: 1, nk: 24, hp: -10, look: 0.5 };
+      POSE3.eat = { bp: -15, by: 2, flu: 8, nk: 78, hp: 34, look: 0 };
+      POSE3.dangle = mix3(POSE3.dangle, { pl: 0, frp: 1 });
+      POSE3.roll = mix3(POSE3.roll, { pl: 0, frp: 1 });
+      POSE3.paw = mix3(POSE3.sit, { fru: 62, frk: 24, hr: -8, look: 0.95 });
+      POSE3.scratch = mix3(POSE3.sit, { hrp: 0, hru: 118, hrk: 26, hra: 24, hr: -22, hyaw: -18, hp: 6, broll: -7, look: 0 });
       [legFL, legFR, legHL, legHR].forEach(function (L) { L.low.position.y = -LU; });
       var sk = P.headC.clone().sub(P.head);
       skull.position.copy(sk);
       earL.position.copy(P.earL).sub(P.head).sub(sk); earR.position.set(-earL.position.x, earL.position.y, earL.position.z);
       jawG.position.copy(P.jaw).sub(P.head).sub(sk);
-      /* his tongue: a soft pink tip at the front of the model's mouth, sized to the model's head */
-      var tk = headR / 15 * 1.25; tongueG.scale.set(tk, tk, tk); tongueG.position.set(0, -headR * 0.05, headR * 0.62); tongueG.userData.k = tk;
+      /* his tongue is part of the model: its bone rides on the jaw and stretches when he pants or licks */
+      tongueG.visible = false; tongueB.position.copy(P.tongue).sub(P.jaw);
       var eye = P.eyeL.clone().sub(P.head).sub(sk), headR = P.headC.distanceTo(P.eyeL) * 1.15;
       /* drop the procedural fur and face; keep accessories, the held ball and the closed-eye arcs */
       var drop = [];
@@ -1489,30 +1498,106 @@ ${S} .sw-n{font-weight:700}
       skull.children.forEach(function (o) { if (o.isMesh && o !== heldMesh && (o.material === noseMat || o.material === nostMat || o.material === mouthMat)) drop.push(o); });
       for (i = 0; i < drop.length; i++) if (drop[i].parent) drop[i].parent.remove(drop[i]);
       /* closed eyes: a fur-coloured lid under each arc, on the model's own eyes */
-      var lidMat = std('#B26A3D', 1), er = headR * 0.16;
+      var lidMat = std('#B96F43', 1), er = 1.5;
       [[eyeL, 1], [eyeR, -1]].forEach(function (e) {
         e[0].g.position.set(e[1] * Math.abs(eye.x), eye.y, eye.z); e[0].g.rotation.y = e[1] * 0.3;
-        e[0].lid = mesh(e[0].g, ballGeo, lidMat, 0, 0, 0, er, er, er * 0.75); e[0].lid.visible = false;
-        e[0].arc.scale.setScalar(er / 2.4); e[0].arc.position.z = er * 0.72;
+        e[0].lid = mesh(e[0].g, ballGeo, lidMat, 0, 0, 0, er, er, er); e[0].lid.visible = false;
+        e[0].arc.scale.setScalar(er / 2.4); e[0].arc.position.z = er * 0.95;
       });
       var hk = headR / 15;
-      [hat1, hat2].forEach(function (h) { h.scale.multiplyScalar(hk); h.position.multiplyScalar(hk); h.position.y += headR * (h === hat1 ? 0.18 : 0.22); h.position.z -= headR * (h === hat1 ? 0.42 : 0.12); if (h === hat2) h.rotation.x = -0.42; });
-      [scarf1, bow2].forEach(function (g) { g.scale.multiplyScalar(0.72); g.position.multiplyScalar(0.72); g.position.z -= 1.2; g.position.y += 0.6; });
+      hat1.scale.setScalar(0.6); hat1.position.set(0, 4.4, -0.4); hat1.rotation.x = -0.2;      /* sits on top of the curls */
+      hat2.scale.setScalar(0.5); hat2.position.set(0, 1.9, -1.6); hat2.rotation.x = -0.5;
+      scarf1.scale.set(0.98, 0.9, 0.98); scarf1.position.set(0, 0.2, 0.2); scarf1.rotation.x = 0.35;
+      bow2.scale.setScalar(1); bow2.position.set(0, -0.6, 7.2);
       heldMesh.position.set(0, jawG.position.y - 2, jawG.position.z + 6);
       /* pose the procedural rig at rest, then hang each bone on its group without moving it */
       var hd0 = hdg; hdg = 0; pet.fx = pet.fz = 0;
       applyRig(); hdg = hd0;
       root.updateMatrixWorld(true);
-      /* each knee turns about the model's own joint (the front pair is slanted and longer than the hind pair) */
-      Object.keys(legs).forEach(function (n) {
-        var lb = bones[n + 'l'], L = legs[n];
-        if (lb) { L.low.position.copy(L.g.worldToLocal(lb.getWorldPosition(new THREE.Vector3()))); }
+      /* leg segments: one group per segment, unrotated at rest, all in the body's rolling frame */
+      IK = {}; var host = legFL.g.parent;
+      ['FL', 'FR', 'HL', 'HR'].forEach(function (n) {
+        var pt = ['u', 'l', 'p'].map(function (k) { return host.worldToLocal(bones[n + k].getWorldPosition(new THREE.Vector3())); });
+        var paw = new THREE.Vector3(pt[2].x, 1.3 - RP, pt[2].z + (n[0] === 'F' ? 1.7 : 2.5));
+        IK[n] = { side: n[1] === 'L' ? 1 : -1, front: n[0] === 'F', A: pt[0], B: pt[1], C: pt[2], E: paw, a: pt[0].distanceTo(pt[1]), b: pt[1].distanceTo(pt[2]), H: pt[0].y - paw.y,
+          g: pt.map(function (q) { return grp(host, q.x, q.y, q.z); }), d: [pt[1].clone().sub(pt[0]), pt[2].clone().sub(pt[1]), paw.clone().sub(pt[2])], t0: Math.atan2(paw.z - pt[2].z, pt[2].y - paw.y) };
       });
+      IK.T = torso.position.clone();
       root.updateMatrixWorld(true);
+      ['FL', 'FR', 'HL', 'HR'].forEach(function (n) { ['u', 'l', 'p'].forEach(function (k, i) { IK[n].g[i].attach(bones[n + k]); }); });
       Object.keys(BONE_GROUP).forEach(function (b) {
-        var path = BONE_GROUP[b].split('.'), grpObj = path.length > 1 ? legs[path[0]][path[1]] : { torso: torso, tailG: tailG, neckG: neckG, skull: skull, earL: earL, earR: earR, jawG: jawG }[path[0]];
+        var path = BONE_GROUP[b].split('.'), grpObj = path.length > 1 ? legs[path[0]][path[1]] : { torso: torso, tailG: tailG, neckG: neckG, skull: skull, earL: earL, earR: earR, jawG: jawG, tongueB: tongueB }[path[0]];
         if (bones[b] && grpObj) grpObj.attach(bones[b]);
       });
+      makeFur(model);
+    }
+    /* soft curly coat: a few see-through layers of the same skin, each a little further out (length per vertex in uv2.x) */
+    function makeFur(model) {
+      var skin = null; model.traverse(function (o) { if (o.isSkinnedMesh) skin = o; });
+      if (!skin || !skin.geometry.attributes.uv2) return;
+      var S = 256, n = 13, px = new Uint8Array(S * S * 4), pts = [], i, x, y, seed = 5;
+      function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+      for (i = 0; i < n * n; i++) pts.push([(i % n + 0.15 + 0.7 * rnd()) / n, ((i / n | 0) + 0.15 + 0.7 * rnd()) / n, 0.65 + 0.35 * rnd()]);
+      for (y = 0; y < S; y++) for (x = 0; x < S; x++) {
+        var u = x / S, w = y / S, best = 0, cx = u * n | 0, cy = w * n | 0;
+        for (var a = -1; a < 2; a++) for (var b = -1; b < 2; b++) {
+          var q = pts[((cy + b + n) % n) * n + (cx + a + n) % n], du = Math.abs(u - q[0]), dw = Math.abs(w - q[1]); if (du > 0.5) du = 1 - du; if (dw > 0.5) dw = 1 - dw;
+          best = Math.max(best, q[2] * (1 - Math.hypot(du, dw) * n / 0.86));
+        }
+        i = (y * S + x) * 4; px[i] = px[i + 1] = px[i + 2] = Math.max(0, best) * 255; px[i + 3] = 255;
+      }
+      var tuft = own(new THREE.DataTexture(px, S, S, THREE.RGBAFormat)); tuft.wrapS = tuft.wrapT = THREE.RepeatWrapping; tuft.magFilter = THREE.LinearFilter; tuft.minFilter = THREE.LinearMipmapLinearFilter; tuft.generateMipmaps = true; tuft.needsUpdate = true;
+      var N = W < 600 ? 6 : 9;
+      function coat(mat, h) {
+        mat.onBeforeCompile = function (sh) {
+          sh.uniforms.uTuft = { value: tuft }; sh.uniforms.uH = { value: h }; sh.uniforms.uRimC = { value: rimCol };
+          sh.vertexShader = 'uniform float uH;\nattribute vec2 uv2;\nvarying float vFur;\nvarying vec2 vTuft;\n' + sh.vertexShader
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\n vFur = uv2.x; vTuft = uv; transformed += objectNormal * (uv2.x * 0.95 * uH);');
+          sh.fragmentShader = 'uniform float uH;\nuniform sampler2D uTuft;\nuniform vec3 uRimC;\nvarying float vFur;\nvarying vec2 vTuft;\n' + sh.fragmentShader
+            .replace('#include <map_fragment>', '#include <map_fragment>\n float lh = texture2D(uTuft, vTuft * 7.0 + 0.012 * uH * vec2(sin(uH * 5.0), cos(uH * 5.0))).r;\n if (uH > 0.0) { if (vFur < 0.06 || lh < uH * 0.93) discard; }\n diffuseColor.rgb *= mix(1.0, 0.7 + 0.5 * max(uH, lh * 0.55), clamp(vFur * 1.6, 0.0, 1.0));')
+            .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n float leleRim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.4);\n totalEmissiveRadiance += 0.3 * leleRim * uRimC * diffuseColor.rgb;');
+        };
+        mat.customProgramCacheKey = function () { return 'lele-coat'; };
+        return own(mat);
+      }
+      var base = skin.material; skin.material = coat(base.clone(), 0);
+      for (i = 1; i <= N; i++) {
+        var m = new THREE.SkinnedMesh(skin.geometry, coat(base.clone(), i / (N + 1.4)));
+        m.bind(skin.skeleton, skin.bindMatrix); m.frustumCulled = false; skin.parent.add(m); m.position.copy(skin.position); m.quaternion.copy(skin.quaternion); m.scale.copy(skin.scale); shells.push(m);
+      }
+    }
+    /* turn a leg segment from its rest direction to a new one, knees kept in the leg's plane */
+    var kX = new THREE.Vector3(), kY = new THREE.Vector3(), kZ = new THREE.Vector3(), mA = new THREE.Matrix4(), mB = new THREE.Matrix4(), kH = new THREE.Vector3(), kE = new THREE.Vector3(), kC = new THREE.Vector3(), kB = new THREE.Vector3(), kD = new THREE.Vector3(), kP = new THREE.Vector3();
+    function basis(d, out) { kY.copy(d).normalize(); kX.set(1, 0, 0).addScaledVector(kY, -kY.x).normalize(); kZ.crossVectors(kX, kY); return out.makeBasis(kX, kY, kZ); }
+    function aim(g, at, rest, dir) { g.position.copy(at); basis(rest, mA).transpose(); basis(dir, mB).multiply(mA); g.quaternion.setFromRotationMatrix(mB); }
+    function legIK(n, u, k, a, plant) {
+      var L = IK[n], l = L.H / 2, held = L.front && L.side < 0 ? 1 - clamp(Pf.frp, 0, 1) : 0, ga = n === 'FR' ? 0 : GA, gf = GF[n], gnd = 1.3 - RP, up = Math.cos(Pf.roll * D) > 0.6;
+      kH.copy(L.A).sub(IK.T).applyQuaternion(torso.quaternion).add(torso.position);
+      /* where the paw wants to be: under its own joint, swung by the pose's angles */
+      kE.set(L.E.x + L.side * 2 * l * Math.sin(a * D), kH.y - L.H + 2 * l - l * Math.cos(u * D) - l * Math.cos((u - k) * D), kH.z + L.E.z - L.A.z + l * Math.sin(u * D) + l * Math.sin((u - k) * D));
+      if (n === 'FL') kE.x += (0.4 - L.E.x) * plant;                       /* the good front leg stands under the middle of his chest */
+      if (held) { kE.y += 6.4 * held; kE.z += 6.4 * held; kE.x -= 0.9 * held; plant *= 1 - held; }
+      plant *= 1 - clamp(Pf.lift / 8, 0, 1);
+      kE.y += (gnd - kE.y) * plant;
+      var fold = clamp(1 - (kH.y - gnd) / L.H, 0, 1), phi;                  /* 0 standing .. 1 body on the floor */
+      if (L.front) phi = plant * 58 * clamp((fold - 0.35) / 0.3, 0, 1) - (1 - plant) * (held ? 34 + 0.25 * k : 0.55 * Math.max(0, k));
+      else phi = plant * 60 * clamp(fold / 0.5, 0, 1) - (1 - plant) * 0.2 * Math.max(0, k);
+      if (ga > 0) { kE.z += (L.E.z + gf[0] - kE.z) * ga; kE.y += (gnd - Math.max(0, Pf.lift) + gf[1] - kE.y) * ga; phi += (gf[2] - phi) * ga; }
+      if (up && !ga) kE.y = Math.max(kE.y, gnd);
+      var th = L.t0 + phi * D, pl = L.d[2].length();
+      kP.set(L.d[2].x, -Math.cos(th) * pl, Math.sin(th) * pl); kC.copy(kE).sub(kP);
+      kD.copy(kC).sub(kH); var d = kD.length(), dm = clamp(d, Math.abs(L.a - L.b) + 1.6, L.a + L.b - 0.12); kD.multiplyScalar(1 / (d || 1)); kC.copy(kH).addScaledVector(kD, dm);
+      var ca = clamp((L.a * L.a + dm * dm - L.b * L.b) / (2 * L.a * dm), -1, 1), sa_ = Math.sqrt(1 - ca * ca), bend = L.front ? -1 : 1, pn = Math.hypot(kD.y, kD.z) || 1;
+      kB.copy(kH).addScaledVector(kD, L.a * ca); kB.y += bend * L.a * sa_ * kD.z / pn; kB.z -= bend * L.a * sa_ * kD.y / pn;   /* stifle bends forward, elbow back */
+      if (up && kB.y < gnd + 0.6) kB.y = gnd + 0.6;
+      aim(L.g[2], kC, L.d[2], kP); kD.copy(kB).sub(kH); aim(L.g[0], kH, L.d[0], kD); kD.copy(kC).sub(kB); aim(L.g[1], kB, L.d[1], kD);
+    }
+    /* one leg through a stride: p 0..1, stance share be, stride length S, paw lift h -> [z, y, paw angle] */
+    function stride(out, p, be, S, h, curl) {
+      p -= Math.floor(p);
+      if (p < be) { var t = p / be; out[0] = S * (0.5 - t); out[1] = 0; out[2] = -26 * Math.max(0, t - 0.55) / 0.45; return; }
+      var q = (p - be) / (1 - be), e = q * q * q * (q * (6 * q - 15) + 10);
+      out[0] = S * (e - 0.5); out[1] = h * Math.pow(Math.sin(Math.PI * Math.pow(q, 0.85)), 1.25); out[2] = -26 * (1 - q) * (1 - q) - curl * Math.sin(Math.PI * Math.min(1, q * 1.12)) * (q < 0.893 ? 1 : 0) + 8 * Math.sin(Math.PI * q) * q;
     }
 
     /* ---------- show / hide toggle ---------- */
@@ -1671,14 +1756,29 @@ ${S} .sw-n{font-weight:700}
     function gait(du, run2) {
       var s, c;
       runMode = !!run2;
-      if (run2 && MODEL) {
-        /* the video: he bounds on three legs, hind pair together, the left front alone, the right front tucked */
-        ph += du * 0.105; s = Math.sin(ph); c = Math.cos(ph);
-        O.hlu = O.hru = -2 + 38 * Math.sin(ph + 2.8); O.hlk = O.hrk = 40 * Math.max(0, Math.cos(ph + 2.8));
-        O.flu = 6 + 40 * s; O.flk = 46 * Math.max(0, c); O.fru = 4 * s; O.frk = 6 * Math.max(0, c);
-        O.bp = 9 * Math.sin(ph + 1.2); O.lift = 6 * Math.max(0, Math.sin(ph + 0.9)); O.by = 1.2 * Math.sin(ph + 2.6); O.broll = -2;
-        O.earL = 26 + 22 * Math.sin(ph + 1.6); O.earR = 26 + 22 * Math.sin(ph + 1.9); O.esw = -30; O.hp = -3 * Math.sin(ph + 0.9);   /* ears fly up at the top of each bound, head held level */
-        Tg.nk = 30; Tg.look = 0.12; mouth = 1; tl = 0.14 * s;
+      if (MODEL) {
+        /* three-legged gaits. Walk: hind legs alternate, the lone front leg hops while both hind paws are down, head up as it leaves, nodding as it lands.
+           Run: three-beat gallop - hind pair (slightly split), then the front leg, then a moment in the air. Paws move back exactly as fast as he moves forward. */
+        gaitOn = true; var v = clamp(speedU, 0, 160), S, be, bf, TAU = Math.PI * 2, q;
+        if (run2) { S = 11.5 + 3 * clamp(v / 110, 0, 1); be = 0.4; bf = 0.42; } else { S = 9.5 + 5 * clamp(v / 60, 0, 1); be = 0.66 - 0.12 * clamp(v / 60, 0, 1); bf = be + 0.02; }
+        ph += du * be / S * TAU; q = ph / TAU; s = Math.sin(ph); c = Math.cos(ph);
+        if (run2) {
+          stride(GF.HL, q, be, S, 4.6, 32); stride(GF.HR, q + 0.9, be, S, 4.6, 32); stride(GF.FL, q + 0.56, bf, S * bf / be, 5.4, 60);
+          O.by = 1.4; O.lift = 3.4 * Math.max(0, Math.cos(TAU * (q - 0.9))); O.bp = 7 * Math.sin(TAU * (q - 0.1)); O.broll = -1.5; O.byaw = 1.5 * s;
+          O.hp = -4.5 * Math.sin(TAU * (q - 0.14)); O.fru = 7 * Math.sin(TAU * (q - 0.2)); O.frk = 10 + 10 * c;
+          /* ears, measured frame by frame from the video (8 frames a stride): they hang as he rises and fly up just after the front paw lands;
+             his left one flips past the top of his head, higher on every other stride, the right one reaches about level */
+          var fu = 0.5 + 0.5 * Math.cos(TAU * (q - 0.6)), fr = 0.5 + 0.5 * Math.cos(TAU * (q - 0.64)), big = 0.5 + 0.5 * Math.cos(Math.PI * (q - 0.6));
+          O.earL = -8 + (112 + 50 * big) * Math.pow(fu, 1.35); O.earR = -8 + (92 + 18 * big) * Math.pow(fr, 1.35); O.esw = -8;
+          Tg.nk = 26; Tg.look = 0.12; mouth = 1; tl = 0.12 * s;
+        } else {
+          var am = clamp(v / 22, 0.35, 1), hop = Math.cos(TAU * (q - 0.59));     /* +1 while the front paw is in the air */
+          stride(GF.HL, q, be, S, 3.2, 26); stride(GF.HR, q + 0.5, be, S, 3.2, 26); stride(GF.FL, q + 0.24, bf, S * bf / be, 3.8, 58);
+          O.bp = 2.6 * hop * am; O.by = 0.5 - 0.45 * Math.cos(2 * ph) * am; O.byaw = 2.4 * s * am; O.broll = (-1.2 + 2 * c) * am;
+          O.nk = -5 * hop * am; O.hp = 3.4 * Math.cos(TAU * (q - 0.66)) * am; O.hr = -1.5 * c * am; O.fru = 4 * hop * am; O.frk = 6 * hop * am;
+          O.earL = 4 + 5 * Math.cos(TAU * (q - 0.7)); O.earR = 4 + 5 * Math.cos(TAU * (q - 0.74)); O.esw = -6; if (Tg.look > 0.25) Tg.look = 0.25;
+        }
+        return;
       } else if (run2) {
         ph += du * 0.105; s = Math.sin(ph);
         O.flu = 6 + 44 * s; O.fru = 14 + 22 * Math.sin(ph + 0.5); O.hlu = -4 + 46 * Math.sin(ph + 2.5); O.hru = -4 + 46 * Math.sin(ph + 3);
@@ -1688,16 +1788,6 @@ ${S} .sw-n{font-weight:700}
         Tg.tail = 62; Tg.nk = 34; Tg.look = 0.12; mouth = 1; tl = 0.14 * s; wag(6, 10);
       } else {
         ph += du * 0.19; s = Math.sin(ph); c = Math.cos(ph);
-        /* 樂樂's right front leg was broken: it swings short and lifted, the left front takes the weight under the chest */
-        if (MODEL) {
-          /* three-legged walk: the left front hops once a stride while the hind legs alternate; the right front stays tucked */
-          O.hru = -4 + 23 * s; O.hlu = -4 - 23 * s; O.hrk = 8 + 34 * Math.max(0, c); O.hlk = 8 + 34 * Math.max(0, -c);
-          O.flu = 24 * s; O.flk = 42 * Math.max(0, c); O.fru = 3 * Math.sin(ph * 2); O.frk = 4 * Math.max(0, c);
-          O.lift = 1.4 * Math.max(0, Math.sin(ph + 0.4)); O.bp = 3.2 * Math.sin(ph + 0.9); O.byaw = 3 * s; O.broll = -3 + 1.2 * c;
-          O.hp = 4 * Math.sin(ph + 0.6); O.hr = -2 * c; O.earL = 4 + 5 * Math.sin(ph + 1); O.earR = 4 + 5 * Math.sin(ph + 1.3);
-          O.esw = -6; if (Tg.look > 0.25) Tg.look = 0.25;
-          return;
-        }
         O.flu = 25 * s; O.hru = -4 + 23 * s; O.fru = 6 - 14 * s; O.hlu = -4 - 23 * s;
         O.flk = 40 * Math.max(0, c); O.hrk = 8 + 34 * Math.max(0, c); O.frk = 22 + 34 * Math.max(0, -c); O.hlk = 8 + 34 * Math.max(0, -c);
         O.by = 0.7 * Math.cos(ph * 2); O.bp = 1.6 * Math.sin(ph * 2 + 0.6); O.byaw = 4 * s; O.broll = 2.4 * c - 2.5; O.hp = 2 * Math.sin(ph * 2 + 0.4) - 3 * Math.max(0, -s); O.hr = -2 * c;
@@ -1799,7 +1889,7 @@ ${S} .sw-n{font-weight:700}
     };
     Bh.pawup = function* () {
       var d = 1.6 + Math.random() * 1.8;
-      yield* hold(d, function (t, u) { var e = Math.min(1, t * 4, (d - t) * 4); setTg('stand'); O.fru = (MODEL ? 40 : 34) * e; O.frk = (MODEL ? 30 : 70) * e; O.fla = -6 * e; O.broll = -3 * e; O.hp = -6 * e; Tg.look = 0.6; mouth = 1; wag(14, 10); });
+      yield* hold(d, function (t, u) { var e = Math.min(1, t * 4, (d - t) * 4); setTg('stand'); O.fru = (MODEL ? 24 : 34) * e; O.frk = (MODEL ? -6 : 70) * e; O.fla = -6 * e; O.broll = -3 * e; O.hp = -6 * e; Tg.look = 0.6; mouth = 1; wag(14, 10); });
     };
     function sniffPose() { Tg.nk = 96; Tg.hp = 34; Tg.bp = -7; Tg.flu = 18; Tg.flk = 36; Tg.fru = 18; Tg.frk = 36; Tg.look = 0; Tg.tail = 30; }
     Bh.sniff = function* () {
@@ -1965,7 +2055,7 @@ ${S} .sw-n{font-weight:700}
       faceCam(rand(8, 22));
       yield* hold(0.35, function () { setTg('sit'); wag(16, 12); });
       var h = false;
-      yield* hold(1.6, function (t) { setTg('paw'); O.flu = 8 * Math.sin(t * 9); O.flk = 16 * Math.sin(t * 9 + 1); eyes = 2; mouth = 1; wag(22, 16); if (!h && t > 0.4) { h = true; heartUp(); } });
+      yield* hold(1.6, function (t) { setTg('paw'); if (MODEL) { O.fru = 9 * Math.sin(t * 9); O.frk = 8 * Math.sin(t * 9 + 1); } else { O.flu = 8 * Math.sin(t * 9); O.flk = 16 * Math.sin(t * 9 + 1); } eyes = 2; mouth = 1; wag(22, 16); if (!h && t > 0.4) { h = true; heartUp(); } });
       yield* hold(0.3, function () { setTg('sit'); });
     };
     Bh.bark = function* () {
@@ -2044,6 +2134,10 @@ ${S} .sw-n{font-weight:700}
       var fy = hy + TL * sb, fz = HIPZ + TL * cb;
       setLeg(legHL, HXH, hy, HIPZ, P.hlu, P.hlk, P.hla); setLeg(legHR, -HXH, hy, HIPZ, P.hru, P.hrk, P.hra);
       setLeg(legFL, HXF, fy, fz, P.flu, P.flk, P.fla - INJ * 9); setLeg(legFR, -HXF, fy, fz, P.fru, P.frk + INJ * 10, P.fra + INJ * 4);
+      if (IK) {
+        legIK('HL', P.hlu, P.hlk, P.hla, clamp(P.pl, 0, 1)); legIK('HR', P.hru, P.hrk, P.hra, clamp(P.pl * P.hrp, 0, 1));
+        legIK('FL', P.flu, P.flk, P.fla, clamp(P.pl, 0, 1)); legIK('FR', P.fru, P.frk, P.fra, clamp(P.pl, 0, 1));
+      }
       tailG.position.set(0, hy + TLY * cb - TLZ * sb, HIPZ - TLZ * cb - TLY * sb);
       if (MODEL) tailG.rotation.set(0, 0, 0); else tailG.rotation.set(-tailS.p * D, P.tyaw * D, wagA * Math.sin(wagPh) * D);
       neckG.position.set(0, hy + NKY * cb + NKZ * sb, HIPZ + NKZ * cb - NKY * sb);
@@ -2052,9 +2146,10 @@ ${S} .sw-n{font-weight:700}
       headG.position.set(neckG.position.x + sn * Math.sin(P.nyaw * D), neckG.position.y + Math.cos((P.nk + NA) * D) * LN, neckG.position.z + sn * Math.cos(P.nyaw * D));
       headG.rotation.set(P.hp * D - lookP, (P.hyaw + P.nyaw * 0.6) * D + lookY, P.hr * D);
       earL.rotation.set(ear.s * D, 0, (20 + ear.l) * D); earR.rotation.set(ear.s * D, 0, -(20 + ear.r) * D);
-      jawG.rotation.x = clamp(P.jaw, 0, 1.15) * 0.6;
+      jawG.rotation.x = clamp(P.jaw, 0, 1.15) * (MODEL ? 0.26 : 0.6);
       var tg = clamp(P.tng, 0, 1.2);
-      tongueG.visible = tg > 0.04;
+      tongueG.visible = !MODEL && tg > 0.04;
+      if (MODEL) { var ts = clamp(0.62 + 0.42 * tg + tl, 0.5, 1.4); tongueB.scale.set(0.94 + 0.06 * tg, ts, 0.8 + 0.2 * ts); tongueB.rotation.set(0.1 * tl, 0.4 * tr * D, tr * D * 0.8); }
       if (tongueG.visible) { tongueG.rotation.set(tg * 0.95 - clamp(P.jaw, 0, 1) * 0.35, tr * D, 0); var tk0 = tongueG.userData.k || 1; tongueG.scale.set(tk0, tk0, tk0 * Math.max(0.1, (0.3 + 0.7 * tg) * (1 + tl))); }
       lips.visible = P.jaw < 0.3;
       /* eyes */
@@ -2064,7 +2159,7 @@ ${S} .sw-n{font-weight:700}
       if (open) { eyeL.ball.scale.set(2.75, 2.75 * eyeOpen, 2.75); eyeR.ball.scale.set(2.75, 2.75 * eyeOpen, 2.75); } else { eyeL.arc.rotation.z = rz; eyeR.arc.rotation.z = rz; eyeL.arc.position.y = eyeR.arc.position.y = eyes === 2 ? -0.9 : 0.7; }
       /* shadow */
       var low = clamp(P.by / 14, 0, 1), k = clamp(1 - P.lift / 70, 0.3, 1);
-      shadow.scale.set((40 + 10 * low) * k, (56 + 12 * low) * k, 1); shadow.material.opacity = 0.62 * k;
+      shadow.scale.set((MODEL ? 27 + 6 * low : 40 + 10 * low) * k, (MODEL ? 46 : 56 + 12 * low) * k, 1); shadow.material.opacity = 0.62 * k;
       shadow.position.z = 2;
     }
     function render() { renderer.render(scene, camera); }
@@ -2088,7 +2183,7 @@ ${S} .sw-n{font-weight:700}
     function step() {
       var i, k;
       for (k in BASE3) { Tg[k] = BASE3[k]; O[k] = 0; }
-      mouth = 0; wagA = 5; wagS = 5; tl = 0; tr = 0; breath = 2.4; moved = 0; hdgSnap = false; lookMode = 0; runMode = false;
+      mouth = 0; wagA = 5; wagS = 5; tl = 0; tr = 0; breath = 2.4; moved = 0; hdgSnap = false; lookMode = 0; runMode = false; gaitOn = false;
       if (T > blinkAt + 0.13) blinkAt = T + rand(2, 5);
       eyes = T > blinkAt ? 1 : 0;
       if (studio) {
@@ -2118,15 +2213,17 @@ ${S} .sw-n{font-weight:700}
         k = CH3[i];
         if (k === 'roll') spring(k, Tg[k], 9, 1); else if (k === 'jaw' || k === 'tng') spring(k, Tg[k], 26, 0.75);
         else if (k === 'lift' || k === 'sx' || k === 'sy') spring(k, Tg[k], 18, 0.9); else if (k === 'look') spring(k, Tg[k], 7, 1);
-        else spring(k, Tg[k], 14, 0.78);
+        else if (MODEL && (k === 'pl' || k === 'frp' || k === 'hrp')) spring(k, Tg[k], 12, 1); else spring(k, Tg[k], MODEL ? 11 : 14, MODEL ? 0.9 : 0.78);
         Pf[k] = cur[k] + O[k];
       }
+      GA += ((gaitOn ? 1 : 0) - GA) * (1 - Math.exp(-DT * 11)); if (!gaitOn && GA < 0.004) GA = 0;
       /* heading */
       var dh = angd(pet.hd, hdg), oh = hdg;
-      if (hdgSnap) hdg = pet.hd; else hdg += dh * (1 - Math.exp(-DT * (runMode ? 13 : 8)));
+      if (hdgSnap) hdg = pet.hd; else hdg += dh * (1 - Math.exp(-DT * (runMode ? 11 : MODEL ? 6 : 8)));
       hdgV = angd(hdg, oh) / DT;
       if (!moved && !studio && Math.abs(hdgV) > 0.5 && cur.by < 4 && cur.lift < 2 && !carrying) {
         /* turning on the spot: shuffle the feet */
+        if (MODEL) { gaitOn = true; GA += (0.9 - GA) * (1 - Math.exp(-DT * 14)); ph += Math.abs(hdgV) * DT * 4.2; var qt = ph / 6.2832; stride(GF.HL, qt, 0.6, 3, 2.4, 20); stride(GF.HR, qt + 0.5, 0.6, 3, 2.4, 20); stride(GF.FL, qt + 0.24, 0.62, 3, 3, 40); Pf.bp += 1.6 * Math.cos(ph - 3.7); }
         turnPh += Math.abs(hdgV) * DT * 5.5; var s = Math.sin(turnPh), c = Math.cos(turnPh), en = clamp(Math.abs(hdgV) / 2.5, 0, 1);
         Pf.flu += 9 * s * en; Pf.hru += 8 * s * en; Pf.fru -= 9 * s * en; Pf.hlu -= 8 * s * en;
         Pf.flk += 26 * Math.max(0, c) * en; Pf.hrk += 22 * Math.max(0, c) * en; Pf.frk += 26 * Math.max(0, -c) * en; Pf.hlk += 22 * Math.max(0, -c) * en;
@@ -2146,8 +2243,12 @@ ${S} .sw-n{font-weight:700}
       /* follow-through: ears and tail lag behind the head / body */
       head.vy += ((head.wy - head.pwy) / Math.max(DT, 0.001) / K - head.vy) * Math.min(1, DT * 14);
       var et = clamp(-head.vy * 0.55, -12, 52) + Math.abs(hdgV) * 3 + Math.abs(lookYv) * 5;
+      if (MODEL && runMode) {   /* fast flaps: follow the measured curve closely */
+        var ek = 1 - Math.exp(-DT * 45), ol = ear.l, orr = ear.r; ear.l += (Pf.earL - ear.l) * ek; ear.r += (Pf.earR - ear.r) * ek; ear.lv = (ear.l - ol) / Math.max(DT, 0.001) * 0.5; ear.rv = (ear.r - orr) / Math.max(DT, 0.001) * 0.5;
+      } else {
       la = 260 * (Pf.earL + et - ear.l) - 11 * ear.lv; ear.lv += la * DT; ear.l += ear.lv * DT;
       la = 230 * (Pf.earR + et - ear.r) - 10 * ear.rv; ear.rv += la * DT; ear.r += ear.rv * DT;
+      }
       la = 200 * (Pf.esw + clamp(-speedU * 0.22, -34, 0) - ear.s) - 10 * ear.sv; ear.sv += la * DT; ear.s += ear.sv * DT;
       la = 170 * (Pf.tail + clamp(speedU * 0.2, 0, 34) + clamp(head.vy * 0.3, -20, 20) - tailS.p) - 9 * tailS.v; tailS.v += la * DT; tailS.p += tailS.v * DT;
       wagPh += wagS * DT;
@@ -2166,7 +2267,9 @@ ${S} .sw-n{font-weight:700}
       perf.n++; perf.dt += (raw - perf.dt) * 0.05; perf.cpu += (c - perf.cpu) * 0.05; if (raw > perf.max && perf.n > 30) perf.max = raw;
       /* if the device cannot keep up, drop the pixel ratio rather than the frame rate */
       if (raw > 26) perf.slow++; else if (perf.slow > 0) perf.slow -= 0.25;
-      if (perf.slow > 45 && PR > 1 && !prLock) { PR = Math.max(1, PR - 0.5); renderer.setPixelRatio(PR); renderer.setSize(W, VH, false); perf.slow = 0; }
+      if (raw > 42) perf.fur = (perf.fur || 0) + 1; else if (perf.fur > 0) perf.fur -= 0.25;   /* really slow: shed the outermost fur layers, never on a plain 30 fps screen */
+      if (perf.fur > 40 && shells.length > 3) { for (var sh = 0; sh < 2; sh++) { var top = shells.pop(); top.parent.remove(top); } perf.fur = 0; }
+      else if (perf.slow > 45 && PR > 1 && !prLock) { PR = Math.max(1, PR - 0.5); renderer.setPixelRatio(PR); renderer.setSize(W, VH, false); perf.slow = 0; }
       raf = requestAnimationFrame(frame);
     }
     function run() { if (!raf && !dead && !paused && !manual && shown && !reduce && !doc.hidden) { last = performance.now(); layer.classList.remove('lele-paused'); raf = requestAnimationFrame(frame); } }
@@ -2269,6 +2372,12 @@ ${S} .sw-n{font-weight:700}
       /* dev / character-sheet helpers */
       perf: function () { return { frames: perf.n, frameMs: perf.dt, cpuMs: perf.cpu, maxMs: perf.max, pixelRatio: PR, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, curls: curlCount }; },
       tick: function (sec) { if (dead) return; manual = true; stop(); DT = 1 / 60; for (var n = Math.round(sec * 60); n > 0; n--) { T += DT; step(); } render(); },
+      /* dev: run / walk on the spot and stop at stride phase q (0..1) */
+      gaitAt: function (run2, q, hd, k, sp) {
+        runCleanups(); stop(); manual = true; root.scale.setScalar(K * (k || 1)); DT = 1 / 60; studio = null; carrying = false; var goal = Math.ceil(ph / 6.2832) + 3 + q;
+        gen = (function* () { while (true) { hdg = pet.hd = (hd || 0) * D; hdgSnap = true; place(W / 2, VH * 0.6944); moved = (sp || (run2 ? 270 : 46)) * S_ * DT; gait(moved / K, run2); yield; } })();
+        for (var n = 0; n < 900 && ph / 6.2832 < goal; n++) { T += DT; step(); } render(); return ph / 6.2832 % 1;
+      },
       quality: function (pr) { prLock = true; PR = pr; renderer.setPixelRatio(PR); renderer.setSize(W, VH, false); },
       studio: function (o) {
         if (dead) return;
