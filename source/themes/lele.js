@@ -1441,7 +1441,7 @@ ${S} .sw-n{font-weight:700}
     var kib = grp(fill);
     [[-8, 2], [-3, -5], [3, 4], [8, -2], [-5.5, 7], [0.5, -0.5], [6, 8], [-10, -4], [2, -9], [9, 4]].forEach(function (p, i) { mesh(kib, ballGeo, kibMat, p[0], 0.5, p[1], 2.3, 1.7 + (i % 3) * 0.2, 2.3); });
     var bowlSh = shadowPlane(bowlG); bowlSh.scale.set(46, 44, 1); bowlSh.material.opacity = 0.5;
-    var BK = 1.3 * S_, bowl = { on: false, s: 0, x: 0, y: 0 };
+    var BK = 0.98 * S_, bowl = { on: false, s: 0, x: 0, y: 0 };
 
     /* ---------- the real 樂樂 (photo-built model) ---------- */
     /* bone name in lele.glb -> procedural group it rides on. The model is authored in this rig's units (frameG
@@ -1487,7 +1487,9 @@ ${S} .sw-n{font-weight:700}
       /* stretching: chest on the floor, forearms flat far in front, hind legs straight and leaning back, rump the highest point; then he rolls forward and trails his hind legs */
       POSE3.reach = { bp: -38, by: -0.8, hlu: -24, hru: -22, flu: 78, fru: 72, frp: 1, nk: 34, hp: -20, look: 0 };
       POSE3.trail = { bp: 9, by: 3.2, hlu: -52, hru: -46, flu: -8, nk: -6, hp: -14, look: 0 };
-      POSE3.eat = { bp: -15, by: 2, flu: 8, nk: 78, hp: 34, look: 0 };
+      /* muzzle down inside the bowl (measured: 22 in front, 4 up); the good front leg stands straight behind the rim, the right one stays folded under his chest */
+      POSE3.eat = { bp: -19, by: 0, flu: 0, fru: 26, frk: 88, nk: 104, hp: 42, look: 0 };
+      POSE3.sniff = { bp: -20, by: 0.4, flu: 6, fru: 26, frk: 88, nk: 108, hp: 34, look: 0, earL: -4, earR: -4 };
       POSE3.dangle = mix3(POSE3.dangle, { pl: 0, frp: 1 });
       POSE3.roll = mix3(POSE3.roll, { pl: 0, frp: 1 });
       POSE3.paw = mix3(POSE3.sit, { fru: 62, frk: 24, hr: -8, look: 0.95 });
@@ -1924,14 +1926,25 @@ ${S} .sw-n{font-weight:700}
       var d = 1.6 + Math.random() * 1.8;
       yield* hold(d, function (t, u) { var e = Math.min(1, t * 4, (d - t) * 4); setTg('stand'); O.fru = (MODEL ? 66 : 34) * e; O.frk = (MODEL ? 42 : 70) * e; O.fla = -6 * e; O.broll = -3 * e; O.hp = -6 * e; Tg.look = 0.6; mouth = 1; wag(14, 10); });
     };
-    function sniffPose() { Tg.nk = 96; Tg.hp = 34; Tg.bp = -7; Tg.flu = 18; Tg.flk = 36; Tg.fru = 18; Tg.frk = 36; Tg.look = 0; Tg.tail = 30; }
+    /* nose just off the floor: short bursts of quick sniffs, the head sweeping slowly from side to side, then a snort */
+    function sniffPose(t, still) {
+      var on = t % 1.15 < 0.8 ? 1 : 0, sw = Math.sin(t * (still ? 2.5 : 3.4));
+      setTg('sniff'); mouth = 3; tl = -0.2; Tg.nyaw = (still ? 24 : 15) * sw; Tg.hyaw = 8 * sw; Tg.hr = -6 * sw;
+      O.hp += on * 2.4 * Math.sin(t * 33); O.nk += on * 1.2 * Math.sin(t * 33 + 1); if (still) { O.byaw += 3.5 * Math.sin(t * 2.5 - 0.7); O.bp += 1.5 * Math.sin(t * 1.7); }
+      O.earL += 5 * Math.sin(t * 5); O.earR += 5 * Math.sin(t * 5 + 0.6); wag(10, 7);
+    }
     Bh.sniff = function* () {
-      var n = 2 + ((Math.random() * 2) | 0);
+      var n = 2 + ((Math.random() * 2) | 0), sd = pet.x < (B.l + B.r) / 2 ? 1 : -1;
       for (var i = 0; i < n; i++) {
-        var tx = clamp(pet.x + rand(-80, 80) * S_, B.l, B.r), ty = clamp(pet.y + rand(-34, 34) * S_, B.t, B.b);
-        yield* walkTo(tx, ty, { sp: 58, each: function () { sniffPose(); O.hp += 2.5 * Math.sin(T * 13); O.hyaw = 7 * Math.sin(T * 3.1); } });
-        yield* hold(rand(0.5, 1.1), function (t) { setTg('stand'); sniffPose(); O.hp = 3 * Math.sin(t * 14); O.hyaw = 9 * Math.sin(t * 3); wag(10, 7); });
+        /* along the floor or towards you, so his face is in view */
+        var tx = clamp(pet.x + sd * rand(55, 105) * S_, B.l, B.r), ty = clamp(pet.y + rand(2, 26) * S_, B.t, B.b), t0 = T;
+        if (Math.random() < 0.35) sd = -sd;
+        yield* walkTo(tx, ty, { sp: 58, each: function () { sniffPose(T - t0, false); } });
+        if (Math.cos(hdg) < 0.1) pet.hd = side() * rand(50, 76) * D;
+        yield* hold(rand(1.3, 2.3), function (t) { sniffPose(t, true); });
       }
+      yield* hold(0.32, function (t, u) { setTg('stand'); Tg.nk = 40; Tg.hp = 8; mouth = 3; O.hr = 13 * Math.sin(t * 40) * (1 - u); O.earL = O.earR = 18 * (1 - u); eyes = 1; });
+      yield* hold(0.8, function () { setTg('stand'); Tg.look = 0.8; mouth = 1; wag(14, 10); });
     };
     Bh.ball = function* () {
       since.ball = T;
@@ -1989,20 +2002,32 @@ ${S} .sw-n{font-weight:700}
       var bx = clamp(p.x, B.l + off, B.r - off) + dir * off * 0.5, by = Math.min(p.y + 6, B.b);
       showBowl(bx, by, water); cleanups.push(hideBowl);
       s2f(bx, by, 0, fa);
-      var gx = fa.x, gz = fa.z, a = dir > 0 ? 62 * D : -62 * D, dist = 33.5 * K, px = gx - Math.sin(a) * dist, pz = gz - Math.cos(a) * dist;
+      var gx = fa.x, gz = fa.z, a = dir > 0 ? 62 * D : -62 * D, dist = (MODEL ? 23.5 : 33.5) * K, px = gx - Math.sin(a) * dist, pz = gz - Math.cos(a) * dist;
       f2s(px, 0, pz, sa);
       yield* walkTo(sa.x, sa.y, { sp: 130 });
       yield* turnTo(a, 0.9);
-      yield* hold(0.4, function () { setTg('stand'); Tg.hp = 14; Tg.look = 0; wag(26, 16); });
-      var n = 0;
-      yield* hold(water ? 3.2 : 4.4, function (t, u) {
-        setTg('eat'); pet.hd = a; var b = Math.abs(Math.sin(t * (water ? 11 : 8.5)));
-        O.hp = -9 * b; O.nk = -5 * b; wag(10, 8);
-        if (water) { mouth = 1; tl = -0.3 + 0.5 * b; } else { Tg.jaw = b > 0.5 ? 0.5 : 0.05; }
-        if (t > n * 0.3) { n++; crumbs(bx, by - 13 * S_, water); }
-        if (!water) bowlLevel(u);
-      });
-      yield* hold(1.1, function (t) { setTg('stand'); mouth = 1; eyes = 2; tr = 30 * Math.sin(t * 13); tl = -0.2; wag(18, 12); });
+      yield* hold(0.55, function (t) { setTg('eat'); Tg.bp = -10; Tg.nk = 80; Tg.hp = 30; mouth = 3; tl = -0.2; O.hp = 2 * Math.sin(t * 33); wag(26, 16); });
+      var drip = 0;
+      if (water) {
+        /* lapping about four times a second: head almost still, the tongue reaching down and curling back; a breath in between */
+        var lap = function (t, u) {
+          setTg('eat'); Tg.bp = -16; Tg.nk = 99; Tg.hp = 34; pet.hd = a; var w = Math.sin(t * 26); mouth = 3; Tg.jaw = 0.62; Tg.tng = 1; O.jaw = 0.16 * w; tl = 0.02 + 0.4 * w; O.hp = 1.8 * w; O.nk = 0.9 * w; Tg.hr = 3 * Math.sin(t * 1.9);
+          O.byaw = 1.2 * Math.sin(t * 2.2); wag(10, 8); var k = 1 + 0.02 * w; fill.scale.set(k, 1, k); if (t > drip) { drip = t + 0.24; crumbs(bx, by - 9 * S_, true); }
+        };
+        yield* hold(rand(1.9, 2.5), lap);
+        yield* hold(0.95, function (t) { setTg('stand'); Tg.nk = 34; Tg.hp = 4; Tg.look = 0.7; pet.hd = a; mouth = 1; tr = t < 0.5 ? 26 * Math.sin(t * 14) : 0; tl = 0.12 * Math.sin(t * 20); wag(14, 10); });
+        drip = 0; yield* hold(rand(1.4, 2), lap);
+      } else {
+        /* mouthfuls: two quick grabs deep in the bowl, then chewing with the head a little higher; once he looks up at you, still chewing; at the end he licks the bowl clean */
+        var bites = 4, look = 1 + ((Math.random() * 2) | 0);
+        for (var i = 0; i < bites; i++) {
+          yield* hold(0.5, function (t, u) { setTg('eat'); pet.hd = a; var w = Math.sin(t * 25); mouth = 3; tl = -0.2; Tg.jaw = w > 0 ? 0.95 : 0.1; O.hp = 5 * w; O.nk = -4 - 4 * w; O.nyaw = 7 * Math.sin(i * 2.1 + t * 4); O.bp = 1.2 * w; wag(16, 12); if (t > drip) { crumbs(bx, by - 9 * S_, false); drip = t + 0.3; } bowlLevel((i + u * 0.8) / bites); });
+          drip = 0;
+          yield* hold(i === look ? 1.25 : 0.7, function (t) { setTg('eat'); pet.hd = a; if (i === look) { Tg.bp = -4; Tg.nk = 44; Tg.hp = 6; Tg.look = 0.75; } else { Tg.nk = 90; Tg.hp = 32; Tg.bp = -15; } mouth = 3; tl = -0.2; O.jaw = 0.22 + 0.22 * Math.sin(t * 27); O.hr = 4 * Math.sin(t * 13.5); O.hp = 1.4 * Math.sin(t * 27); O.earL = O.earR = 4 * Math.sin(t * 27 - 1); wag(16, 12); });
+        }
+        yield* hold(1.2, function (t) { setTg('eat'); pet.hd = a; Tg.jaw = 0.45; Tg.tng = 1; mouth = 3; tl = 0.25 * Math.sin(t * 20); O.nyaw = 13 * Math.sin(t * 5.2); O.hr = -8 * Math.sin(t * 5.2); O.hp = 3 * Math.sin(t * 20); wag(14, 10); });
+      }
+      yield* hold(1.1, function (t) { setTg('stand'); Tg.look = 0.8; mouth = 1; eyes = 2; tr = 30 * Math.sin(t * 13); tl = -0.2 + 0.2 * Math.sin(t * 13 + 1); O.hp = -3 * Math.sin(t * 6.5); wag(18, 12); });
       hideBowl();
     };
     Bh.drink = function* () { yield* Bh.eat(true); };
@@ -2261,7 +2286,7 @@ ${S} .sw-n{font-weight:700}
         if (r.done) { runCleanups(); gen = null; }
       }
       if (mouth === 1) { Tg.jaw = Math.max(Tg.jaw, 0.55); Tg.tng = 1; } else if (mouth === 2) { Tg.jaw = 1.1; Tg.tng = 0.4; }
-      else if (MODEL && !asleep && eyes !== 1) { Tg.tng = Math.max(Tg.tng, 0.55); tl = tl || 0.06 * Math.sin(T * 2.3); }   /* 樂樂 nearly always has the tip of his tongue out */
+      else if (MODEL && !asleep && eyes !== 1 && mouth !== 3) { Tg.tng = Math.max(Tg.tng, 0.55); tl = tl || 0.06 * Math.sin(T * 2.3); }   /* 樂樂 nearly always has the tip of his tongue out */
       ballStep(); bowlStep();
       /* springs: a touch of overshoot so poses settle with weight */
       for (i = 0; i < NCH; i++) {
@@ -2423,7 +2448,7 @@ ${S} .sw-n{font-weight:700}
         if (window.WeddingThemes.lele.pet === api) window.WeddingThemes.lele.pet = null;
       },
       play: function (name, arg) { if (!dead && !reduce && Bh[name]) { carrying = false; start(name, arg); } },
-      state: function () { return { name: genName, x: pet.x, y: pet.y, hx: head.x, hy: head.y, asleep: asleep, acc: acc, ears: [ear.l + (IK ? 32 : 20), ear.r + (IK ? 32 : 20)], stride: ph / 6.2832, ball: ball.on, bx: ball.x, by: ball.y, held: heldBall, shown: shown, v: speedU, bp: Pf.bp, lift: Pf.lift, paws: { HL: GF.HL.slice(), HR: GF.HR.slice(), FL: GF.FL.slice(), FR: GF.FR.slice() }, running: !!raf, curls: curlCount }; },
+      state: function () { heldMesh.getWorldPosition(v2); return { name: genName, mouth: [Math.hypot(v2.x - pet.fx, v2.z - pet.fz) / K, v2.y / K], x: pet.x, y: pet.y, hx: head.x, hy: head.y, asleep: asleep, acc: acc, ears: [ear.l + (IK ? 32 : 20), ear.r + (IK ? 32 : 20)], stride: ph / 6.2832, ball: ball.on, bx: ball.x, by: ball.y, held: heldBall, shown: shown, v: speedU, bp: Pf.bp, lift: Pf.lift, paws: { HL: GF.HL.slice(), HR: GF.HR.slice(), FL: GF.FL.slice(), FR: GF.FR.slice() }, running: !!raf, curls: curlCount }; },
       /* dev / character-sheet helpers */
       perf: function () { return { frames: perf.n, frameMs: perf.dt, cpuMs: perf.cpu, maxMs: perf.max, pixelRatio: PR, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, curls: curlCount }; },
       tick: function (sec) { if (dead) return; manual = true; stop(); DT = 1 / 60; for (var n = Math.round(sec * 60); n > 0; n--) { T += DT; step(); } render(); },
