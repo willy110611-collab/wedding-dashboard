@@ -74,6 +74,10 @@ def main() -> int:
     dist.mkdir(exist_ok=True)
     (dist / "index.html").write_text(html, encoding="utf-8")
     (dist / ".nojekyll").write_text("", encoding="utf-8")
+    # public 3D models the themes load next to the page (e.g. lele.glb); no data in them
+    for glb in sorted((ROOT / "models").glob("*.glb")):
+        (dist / glb.name).write_bytes(glb.read_bytes())
+        print(f"model: {glb.name} ({glb.stat().st_size:,} bytes)")
     print(f"themes: {', '.join(f.stem for f in theme_files)}")
     print(f"live editing: {api or 'off (no WORKER_URL)'}")
     print(f"built dist/index.html ({len(html.encode('utf-8')):,} bytes, {len(plaintext):,} bytes encrypted)")

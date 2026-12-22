@@ -7,8 +7,8 @@
   'use strict';
 
   var C = {
-    deep: '#B4693A', mid: '#C9814F', hi: '#DDA373', gold: '#E9BE90', shade: '#96522B', line: '#8A4A26',
-    nose: '#B07A6C', noseD: '#74463F', tongue: '#E07A8A', tongueD: '#C65D70', eye: '#1C120F', mouth: '#5B2B27',
+    deep: '#AD5F33', mid: '#C27748', hi: '#D99A68', gold: '#E6B987', shade: '#8E4A26', line: '#83431F',
+    nose: '#7B4B3F', noseD: '#4E2C25', tongue: '#E07A8A', tongueD: '#C65D70', eye: '#1C120F', mouth: '#5B2B27',
     red: '#D8473C', redD: '#B5352C', cream: '#FCF8EE', creamD: '#E4DAC6', heart: '#EC8A8F', ink: '#5E4030'
   };
   var D = Math.PI / 180;
@@ -1115,6 +1115,21 @@ ${S} .sw-n{font-weight:700}
     timer = setTimeout(function () { fin(false); }, 9000);
     document.head.appendChild(s);
   }
+  /* the real 樂樂: a model built from a photo with Pixal3D, skinned to a small skeleton (lele.glb next to the page).
+     Its bones ride on the procedural rig's groups below, so every behaviour drives it unchanged; if it cannot load,
+     the procedural curly-fur pet is used instead. */
+  var MODEL_URL = 'lele.glb', GLTF_URL = 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js';
+  function loadModel(T3, cb) {
+    var done = false, timer = setTimeout(function () { fin(null); }, 15000);
+    function fin(g) { if (done) return; done = true; clearTimeout(timer); cb(g); }
+    function go() {
+      if (!T3.GLTFLoader) { fin(null); return; }
+      try { new T3.GLTFLoader().load(MODEL_URL, function (g) { fin(g); }, undefined, function () { fin(null); }); } catch (e) { fin(null); }
+    }
+    if (T3.GLTFLoader) { go(); return; }
+    var s = document.createElement('script'); s.src = GLTF_URL; s.async = true; s.crossOrigin = 'anonymous';
+    s.onload = go; s.onerror = function () { fin(null); }; document.head.appendChild(s);
+  }
   function glOK() {
     try {
       var c = document.createElement('canvas'), gl = window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl'));
@@ -1146,7 +1161,7 @@ ${S} .sw-n{font-weight:700}
     scratch: mix3(SIT3, { bp: 34, hru: 156, hrk: 64, hra: 34, hr: -22, hyaw: -18, hp: 6, broll: -7, look: 0, tail: 58 })
   };
 
-  function mount3D(THREE) {
+  function mount3D(THREE, gltf) {
     var doc = document, reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     var W = window.innerWidth, VH = window.innerHeight, S_ = W >= 900 ? 1.3 : (W >= 600 ? 1.15 : 1), K = 1.5 * S_;
     var dead = false, raf = 0, last = 0, T = 0, DT = 0.016, paused = false;
@@ -1214,7 +1229,7 @@ ${S} .sw-n{font-weight:700}
     var furMat = plush(own(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 })), 0.58, 0.6);
     var baseMat = plush(own(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 })), 0, 0.45);
     var curlGeo = own(new THREE.SphereGeometry(1, 7, 5)), baseGeo = own(new THREE.SphereGeometry(1, 16, 12)), ballGeo = own(new THREE.SphereGeometry(1, 20, 14));
-    var PAL = { deep: lin(C.deep), mid: lin(C.mid), hi: lin(C.hi), gold: lin('#EDC79A'), shade: lin('#8E4C28') };
+    var PAL = { deep: lin(C.deep), mid: lin(C.mid), hi: lin(C.hi), gold: lin('#E4B585'), shade: lin('#84421F') };
     var rng = RNG(20271010), col = new THREE.Color(), e1 = new THREE.Euler();
 
     /* curly coat: little squashed spheres scattered over a few ellipsoids, one InstancedMesh per rig part */
@@ -1278,14 +1293,14 @@ ${S} .sw-n{font-weight:700}
     }
 
     /* ---------- the rig ---------- */
-    var HIPY = 21, HIPZ = -10, TL = 20, LU = 10, LL = 8.5, LN = 12, RP = 10, HXH = 5.4, HXF = 4.8;
+    var INJ = 1, HIPY = 21, HIPZ = -10, TL = 20, LU = 10, LL = 8.5, LN = 12, RP = 10, HXH = 5.4, HXF = 4.8, NKY = 7.5, NKZ = 20.5, TLY = 7.4, TLZ = 3.6, NA = 0;
     var root = grp(scene), frameG = grp(root), rollG = grp(frameG, 0, RP, 0), torso = grp(rollG, 0, 0, 0, 'YXZ');
     root.scale.setScalar(K);
     function under(y0, span, k) { return function (p) { return clamp((y0 - p.y) / span, 0, 1) * k; }; }
     furPart(torso, [
-      { c: [0, 3.4, 10], r: [8.5, 8.3, 15], curl: 2.25, ao: under(1, 9, 0.5) },
-      { c: [0, 3.8, 19.6], r: [8.2, 8.9, 7.4], curl: 2.3, tone: 0.04, ao: under(0, 9, 0.4) },
-      { c: [0, 3.3, 0.6], r: [8.8, 8.6, 8], curl: 2.3, ao: under(1, 9, 0.5) }
+      { c: [0, 3.4, 10], r: [8.4, 8.1, 15], curl: 1.7, ao: under(1, 9, 0.5) },
+      { c: [0, 3.8, 19.6], r: [8.1, 8.8, 7.4], curl: 1.8, tone: 0.04, ao: under(0, 9, 0.4) },
+      { c: [0, 3.3, 0.6], r: [8.7, 8.5, 8], curl: 1.75, ao: under(1, 9, 0.5) }
     ]);
     function makeLeg(side, front) {
       var g = grp(rollG, 0, 0, 0, 'YZX'), low = grp(g, 0, -LU, 0), x = 0;
@@ -1319,14 +1334,14 @@ ${S} .sw-n{font-weight:700}
       { c: [0, 7, -1], r: [11.4, 8.6, 10.8], curl: 3.0, tone: 0.06 },
       { c: [8.4, -5, 4], r: [7, 6.4, 7.6], curl: 2.7, skip: faceSkip, ao: under(-5, 8, 0.4) },
       { c: [-8.4, -5, 4], r: [7, 6.4, 7.6], curl: 2.7, skip: faceSkip, ao: under(-5, 8, 0.4) },
-      { c: [0, -5.6, 10.8], r: [8.8, 6.6, 7.7], curl: 2.15, tone: 0.1, gold: function (p) { return 0.5 + clamp((p.z - 12) / 12, 0, 0.3); }, skip: muzSkip, ao: under(-8, 6, 0.3) }
+      { c: [0, -5.6, 10.8], r: [8.8, 6.6, 7.7], curl: 2.15, tone: 0.1, gold: function (p) { return 0.18 + clamp((p.z - 12) / 12, 0, 0.18); }, skip: muzSkip, ao: under(-8, 6, 0.3) }
     ]);
     /* eyes: big glossy black beads with fixed catch-lights */
     var eyeMat = std('#120B09', 0.06), whiteMat = own(new THREE.MeshBasicMaterial({ color: 0xffffff })), lidMat = std('#3A2116', 0.8);
     var gArc = own(new THREE.TorusGeometry(2.35, 0.5, 6, 12, Math.PI));
     function makeEye(side) {
       var g = grp(skull, side * EYE[0], EYE[1], EYE[2]); g.rotation.y = side * 0.2;
-      var ball = mesh(g, ballGeo, eyeMat, 0, 0, 0, 2.75);
+      var ball = mesh(g, ballGeo, eyeMat, 0, 0, 0, 2.45);
       mesh(ball, ballGeo, whiteMat, -0.36, 0.42, 0.78, 0.3); mesh(ball, ballGeo, whiteMat, 0.34, -0.3, 0.86, 0.12);
       var arc = mesh(g, gArc, lidMat, 0, 0, 2.0); arc.visible = false;
       return { g: g, ball: ball, arc: arc };
@@ -1334,8 +1349,8 @@ ${S} .sw-n{font-weight:700}
     var eyeL = makeEye(1), eyeR = makeEye(-1);
     /* nose, lips, jaw, tongue */
     var noseMat = std(C.nose, 0.32), mouthMat = std(C.mouth, 0.7), tongueMat = std('#E8808F', 0.45), nostMat = std(C.noseD, 0.5);
-    mesh(skull, ballGeo, noseMat, 0, -3.3, 18.5, 3.0, 2.25, 2.1);
-    mesh(skull, ballGeo, nostMat, -1.15, -3.7, 20.2, 0.62, 0.5, 0.4); mesh(skull, ballGeo, nostMat, 1.15, -3.7, 20.2, 0.62, 0.5, 0.4);
+    mesh(skull, ballGeo, noseMat, 0, -3.3, 18.6, 3.4, 2.55, 2.3);
+    mesh(skull, ballGeo, nostMat, -1.3, -3.8, 20.5, 0.7, 0.52, 0.4); mesh(skull, ballGeo, nostMat, 1.3, -3.8, 20.5, 0.7, 0.52, 0.4);
     var lips = grp(skull, 0, -6.2, 18.25);
     var gArcS = own(new THREE.TorusGeometry(2.2, 0.36, 6, 10, Math.PI)), gCyl = own(new THREE.CylinderGeometry(0.36, 0.36, 2.4, 6));
     mesh(lips, gCyl, mouthMat, 0, 0.2, 0.25);
@@ -1343,16 +1358,16 @@ ${S} .sw-n{font-weight:700}
     lipA.rotation.set(0.25, -0.3, Math.PI); lipB.rotation.set(0.25, 0.3, Math.PI);
     mesh(skull, ballGeo, mouthMat, 0, -9.3, 11.4, 5.2, 2.5, 6);
     var jawG = grp(skull, 0, -8.6, 5.5);
-    furPart(jawG, [{ c: [0, -1.7, 6], r: [5.5, 2.6, 6.3], curl: 1.6, tone: 0.1, gold: function () { return 0.45; }, ao: under(-1.5, 3, 0.35), skip: function (p) { return p.y > -1.2; } }]);
+    furPart(jawG, [{ c: [0, -1.7, 6], r: [5.5, 2.6, 6.3], curl: 1.6, tone: 0.1, gold: function () { return 0.2; }, ao: under(-1.5, 3, 0.35), skip: function (p) { return p.y > -1.2; } }]);
     var tongueG = grp(jawG, 0, 1.0, 10.6);
     var tongue = mesh(tongueG, ballGeo, tongueMat, 0, 0, 2.4, 2.6, 0.75, 3.6);
     /* ears: long wide flaps, flared, golden at the tips */
     function makeEar(side) {
-      var g = grp(skull, side * 12.6, 6.2, -1.5, 'YZX');
-      var tip = function (p) { return clamp((-p.y - 7) / 14, 0, 0.72); };
+      var g = grp(skull, side * 12.4, 7.4, -0.5, 'YZX');
+      var tip = function (p) { return clamp((-p.y - 4) / 12, 0, 0.6); };
       furPart(g, [
-        { c: [side * 2.2, -8.4, 0], r: [5.6, 11.6, 3.4], e: [0, 0, side * 8], curl: 2.4, gold: tip, bg: 0.6 },
-        { c: [side * 3.4, -15.6, 0.4], r: [6.5, 6.6, 3.7], curl: 2.5, tone: 0.08, gold: tip, bg: 0.9 }
+        { c: [side * 2.4, -6.8, 0], r: [5.8, 9.4, 3.8], e: [0, 0, side * 10], curl: 2.5, gold: tip, bg: 0.6 },
+        { c: [side * 4.0, -12.6, 0.6], r: [7.4, 7.0, 4.4], curl: 2.7, tone: 0.1, gold: tip, bg: 0.9 }
       ]);
       return g;
     }
@@ -1428,6 +1443,71 @@ ${S} .sw-n{font-weight:700}
     var bowlSh = shadowPlane(bowlG); bowlSh.scale.set(46, 44, 1); bowlSh.material.opacity = 0.5;
     var BK = 1.3 * S_, bowl = { on: false, s: 0, x: 0, y: 0 };
 
+    /* ---------- the real 樂樂 (photo-built model) ---------- */
+    /* bone name in lele.glb -> procedural group it rides on. The model is authored in this rig's units (frameG
+       space after glTF's y-up: y up, +z = nose, +x = his left) with the torso bone's head at the hip pivot (0, HIPY, HIPZ);
+       every other pivot (shoulders, knees, neck, head, ears, jaw, tail) is read from the bones themselves.
+       Helper bones (no weights): headC = middle of the head, eyeL = his left eye. */
+    var BONE_GROUP = { torso: 'torso', tail: 'tailG', neck: 'neckG', head: 'skull', earL: 'earL', earR: 'earR', jaw: 'jawG',
+      FLu: 'FL.g', FLl: 'FL.low', FRu: 'FR.g', FRl: 'FR.low', HLu: 'HL.g', HLl: 'HL.low', HRu: 'HR.g', HRl: 'HR.low' };
+    function useModel(g) {
+      var legs = { FL: legFL, FR: legFR, HL: legHL, HR: legHR }, i, bones = {}, P = {};
+      var model = g.scene; frameG.add(model);
+      model.traverse(function (o) {
+        if (o.isBone) bones[o.name] = o;
+        if (o.isMesh) { o.frustumCulled = false; if (o.material) { o.material.metalness = 0; o.material.roughness = Math.max(0.8, o.material.roughness || 0); } }
+      });
+      ['torso', 'FLu', 'FLl', 'HLu', 'HLl', 'tail', 'neck', 'head', 'headC', 'earL', 'jaw', 'eyeL'].forEach(function (n) {
+        if (!bones[n]) throw new Error('lele.glb has no bone ' + n);
+      });
+      root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); frameG.position.set(0, 0, 0); frameG.scale.set(1, 1, 1);
+      root.updateMatrixWorld(true);
+      Object.keys(bones).forEach(function (n) { P[n] = frameG.worldToLocal(bones[n].getWorldPosition(new THREE.Vector3())); });
+      var hipY = P.torso.y, hipZ = P.torso.z;
+      HXH = Math.abs(P.HLu.x); HXF = Math.abs(P.FLu.x); TL = P.FLu.z - hipZ; LU = P.HLu.y - P.HLl.y;
+      TLY = P.tail.y - hipY; TLZ = hipZ - P.tail.z; NKY = P.neck.y - hipY; NKZ = P.neck.z - hipZ;
+      var dy = P.head.y - P.neck.y, dz = P.head.z - P.neck.z;
+      LN = Math.hypot(dy, dz); NA = Math.atan2(dz, dy) / D - BASE3.nk;
+      HIPY = hipY; HIPZ = hipZ;   /* torso height in frameG is HIPY - by */
+      INJ = 0.35;                 /* the injured front stance is already in the model's rest pose */
+      [legFL, legFR, legHL, legHR].forEach(function (L) { L.low.position.y = -LU; });
+      var sk = P.headC.clone().sub(P.head);
+      skull.position.copy(sk);
+      earL.position.copy(P.earL).sub(P.head).sub(sk); earR.position.set(-earL.position.x, earL.position.y, earL.position.z);
+      jawG.position.copy(P.jaw).sub(P.head).sub(sk);
+      var eye = P.eyeL.clone().sub(P.head).sub(sk), headR = P.headC.distanceTo(P.eyeL) * 1.15;
+      /* drop the procedural fur and face; keep accessories, the held ball and the closed-eye arcs */
+      var drop = [];
+      root.traverse(function (o) { if (o.isInstancedMesh) drop.push(o); });
+      [eyeL.ball, eyeR.ball, tongue, lips, collar, tag].forEach(function (o) { drop.push(o); });
+      skull.children.forEach(function (o) { if (o.isMesh && o !== heldMesh && (o.material === noseMat || o.material === nostMat || o.material === mouthMat)) drop.push(o); });
+      for (i = 0; i < drop.length; i++) if (drop[i].parent) drop[i].parent.remove(drop[i]);
+      /* closed eyes: a fur-coloured lid under each arc, on the model's own eyes */
+      var lidMat = std('#B26A3D', 1), er = headR * 0.16;
+      [[eyeL, 1], [eyeR, -1]].forEach(function (e) {
+        e[0].g.position.set(e[1] * Math.abs(eye.x), eye.y, eye.z); e[0].g.rotation.y = e[1] * 0.3;
+        e[0].lid = mesh(e[0].g, ballGeo, lidMat, 0, 0, 0, er, er, er * 0.75); e[0].lid.visible = false;
+        e[0].arc.scale.setScalar(er / 2.4); e[0].arc.position.z = er * 0.72;
+      });
+      var hk = headR / 15;
+      [hat1, hat2].forEach(function (h) { h.scale.multiplyScalar(hk); h.position.multiplyScalar(hk); h.position.y += headR * 0.36; h.position.z -= headR * 0.3; });
+      heldMesh.position.set(0, jawG.position.y - 2, jawG.position.z + 6);
+      /* pose the procedural rig at rest, then hang each bone on its group without moving it */
+      var hd0 = hdg; hdg = 0; pet.fx = pet.fz = 0;
+      applyRig(); hdg = hd0;
+      root.updateMatrixWorld(true);
+      /* each knee turns about the model's own joint (the front pair is slanted and longer than the hind pair) */
+      Object.keys(legs).forEach(function (n) {
+        var lb = bones[n + 'l'], L = legs[n];
+        if (lb) { L.low.position.copy(L.g.worldToLocal(lb.getWorldPosition(new THREE.Vector3()))); }
+      });
+      root.updateMatrixWorld(true);
+      Object.keys(BONE_GROUP).forEach(function (b) {
+        var path = BONE_GROUP[b].split('.'), grpObj = path.length > 1 ? legs[path[0]][path[1]] : { torso: torso, tailG: tailG, neckG: neckG, skull: skull, earL: earL, earR: earR, jawG: jawG }[path[0]];
+        if (bones[b] && grpObj) grpObj.attach(bones[b]);
+      });
+    }
+
     /* ---------- show / hide toggle ---------- */
     var shown = lsGet(PET_KEY) !== '0', topbar = doc.querySelector('.topbar'), tog = el('button', 'lele-toggle');
     tog.type = 'button'; tog.innerHTML = PAW_SVG;
@@ -1463,6 +1543,7 @@ ${S} .sw-n{font-weight:700}
     var ptr = { x: 0, y: 0, t: -9 }, lookY = 0, lookP = 0, lookYv = 0, lookPv = 0, lookMode = 0, lookPt = { x: 0, y: 0, z: 0 };
     var head = { x: 0, y: 0, wy: 40, pwy: 40, vy: 0 }, ear = { l: 0, lv: 0, r: 0, rv: 0, s: 0, sv: 0 }, tailS = { p: 20, v: 0 };
     var studio = null;
+    if (gltf) useModel(gltf);
     function setTg(name) { var p = POSE3[name], k; for (k in BASE3) Tg[k] = BASE3[k]; if (p) for (k in p) Tg[k] = p[k]; }
     function wag(a, s) { wagA = a; wagS = s; }
     function force(k, v) { cur[k] = v; vel[k] = 0; }
@@ -1585,16 +1666,17 @@ ${S} .sw-n{font-weight:700}
       runMode = !!run2;
       if (run2) {
         ph += du * 0.105; s = Math.sin(ph);
-        O.flu = 6 + 44 * s; O.fru = 6 + 44 * Math.sin(ph + 0.5); O.hlu = -4 + 46 * Math.sin(ph + 2.5); O.hru = -4 + 46 * Math.sin(ph + 3);
-        O.flk = 50 * Math.max(0, Math.cos(ph)); O.frk = 50 * Math.max(0, Math.cos(ph + 0.5)); O.hlk = 46 * Math.max(0, Math.cos(ph + 2.5)); O.hrk = 46 * Math.max(0, Math.cos(ph + 3));
+        O.flu = 6 + 44 * s; O.fru = 14 + 22 * Math.sin(ph + 0.5); O.hlu = -4 + 46 * Math.sin(ph + 2.5); O.hru = -4 + 46 * Math.sin(ph + 3);
+        O.flk = 50 * Math.max(0, Math.cos(ph)); O.frk = 30 + 30 * Math.max(0, Math.cos(ph + 0.5)); O.hlk = 46 * Math.max(0, Math.cos(ph + 2.5)); O.hrk = 46 * Math.max(0, Math.cos(ph + 3));
         O.bp = 8 * Math.sin(ph + 1.2); O.lift = 5.5 * Math.max(0, Math.sin(ph + 0.9)); O.by = 1.2 * Math.sin(ph + 2.6);
         O.earL = 14 + 8 * Math.sin(ph * 2); O.earR = 14 + 8 * Math.sin(ph * 2 + 0.6); O.esw = -30; O.hp = 3 * s;
         Tg.tail = 62; Tg.nk = 34; Tg.look = 0.12; mouth = 1; tl = 0.14 * s; wag(6, 10);
       } else {
         ph += du * 0.19; s = Math.sin(ph); c = Math.cos(ph);
-        O.flu = 25 * s; O.hru = -4 + 23 * s; O.fru = -25 * s; O.hlu = -4 - 23 * s;
-        O.flk = 40 * Math.max(0, c); O.hrk = 8 + 34 * Math.max(0, c); O.frk = 40 * Math.max(0, -c); O.hlk = 8 + 34 * Math.max(0, -c);
-        O.by = 0.7 * Math.cos(ph * 2); O.bp = 1.6 * Math.sin(ph * 2 + 0.6); O.byaw = 4 * s; O.broll = 2.4 * c; O.hp = 2 * Math.sin(ph * 2 + 0.4); O.hr = -2 * c;
+        /* 樂樂's right front leg was broken: it swings short and lifted, the left front takes the weight under the chest */
+        O.flu = 25 * s; O.hru = -4 + 23 * s; O.fru = 6 - 14 * s; O.hlu = -4 - 23 * s;
+        O.flk = 40 * Math.max(0, c); O.hrk = 8 + 34 * Math.max(0, c); O.frk = 22 + 34 * Math.max(0, -c); O.hlk = 8 + 34 * Math.max(0, -c);
+        O.by = 0.7 * Math.cos(ph * 2); O.bp = 1.6 * Math.sin(ph * 2 + 0.6); O.byaw = 4 * s; O.broll = 2.4 * c - 2.5; O.hp = 2 * Math.sin(ph * 2 + 0.4) - 3 * Math.max(0, -s); O.hr = -2 * c;
         O.esw = -6; if (Tg.look > 0.25) Tg.look = 0.25;
         wag(16, 9);
       }
@@ -1690,6 +1772,10 @@ ${S} .sw-n{font-weight:700}
         O.sx = 0.03 * w * en; eyes = 1; wag(24 * en, 36); O.tyaw = 20 * Math.sin(t * 36 - 1.6) * en;
       });
       yield* hold(0.3, function () { setTg('stand'); });
+    };
+    Bh.pawup = function* () {
+      var d = 1.6 + Math.random() * 1.8;
+      yield* hold(d, function (t, u) { var e = Math.min(1, t * 4, (d - t) * 4); setTg('stand'); O.fru = 34 * e; O.frk = 70 * e; O.fla = -6 * e; O.broll = -3 * e; O.hp = -6 * e; Tg.look = 0.6; mouth = 1; wag(14, 10); });
     };
     function sniffPose() { Tg.nk = 96; Tg.hp = 34; Tg.bp = -7; Tg.flu = 18; Tg.flk = 36; Tg.fru = 18; Tg.frk = 36; Tg.look = 0; Tg.tail = 30; }
     Bh.sniff = function* () {
@@ -1908,7 +1994,7 @@ ${S} .sw-n{font-weight:700}
     function runCleanups() { var c = cleanups; cleanups = []; for (var i = 0; i < c.length; i++) { try { c[i](); } catch (e) { } } }
     function start(name, arg) { runCleanups(); asleep = false; studio = null; genName = name; gen = Bh[name](arg); }
     function next() {
-      var opts = [['walk', 30], ['sit', 14], ['sniff', 9], ['pant', 5], ['scratch', 5], ['shake', 3],
+      var opts = [['walk', 30], ['sit', 14], ['sniff', 9], ['pawup', 6], ['pant', 5], ['scratch', 5], ['shake', 3],
         ['zoom', T - since.zoom > 30 ? 7 : 0], ['ball', T - since.ball > 26 ? 11 : 0], ['eat', T - since.eat > 70 ? 8 : 0],
         ['drink', T - since.drink > 60 ? 5 : 0], ['sleep', T - since.sleep > 80 ? 8 : 0]];
       var tot = 0, i;
@@ -1933,13 +2019,13 @@ ${S} .sw-n{font-weight:700}
       torso.position.set(0, hy, HIPZ); torso.rotation.set(-bp, P.byaw * D, P.broll * D); torso.scale.set(1 + br, 1 + br, 1);
       var fy = hy + TL * sb, fz = HIPZ + TL * cb;
       setLeg(legHL, HXH, hy, HIPZ, P.hlu, P.hlk, P.hla); setLeg(legHR, -HXH, hy, HIPZ, P.hru, P.hrk, P.hra);
-      setLeg(legFL, HXF, fy, fz, P.flu, P.flk, P.fla); setLeg(legFR, -HXF, fy, fz, P.fru, P.frk, P.fra);
-      tailG.position.set(0, hy + 7.4 * cb - 3.6 * sb, HIPZ - 3.6 * cb - 7.4 * sb);
+      setLeg(legFL, HXF, fy, fz, P.flu, P.flk, P.fla - INJ * 9); setLeg(legFR, -HXF, fy, fz, P.fru, P.frk + INJ * 10, P.fra + INJ * 4);
+      tailG.position.set(0, hy + TLY * cb - TLZ * sb, HIPZ - TLZ * cb - TLY * sb);
       tailG.rotation.set(-tailS.p * D, P.tyaw * D, wagA * Math.sin(wagPh) * D);
-      neckG.position.set(0, hy + 7.5 * cb + 20.5 * sb, HIPZ + 20.5 * cb - 7.5 * sb);
+      neckG.position.set(0, hy + NKY * cb + NKZ * sb, HIPZ + NKZ * cb - NKY * sb);
       neckG.rotation.set(P.nk * D, P.nyaw * D, 0);
-      var sn = Math.sin(P.nk * D) * LN;
-      headG.position.set(neckG.position.x + sn * Math.sin(P.nyaw * D), neckG.position.y + Math.cos(P.nk * D) * LN, neckG.position.z + sn * Math.cos(P.nyaw * D));
+      var sn = Math.sin((P.nk + NA) * D) * LN;
+      headG.position.set(neckG.position.x + sn * Math.sin(P.nyaw * D), neckG.position.y + Math.cos((P.nk + NA) * D) * LN, neckG.position.z + sn * Math.cos(P.nyaw * D));
       headG.rotation.set(P.hp * D - lookP, (P.hyaw + P.nyaw * 0.6) * D + lookY, P.hr * D);
       earL.rotation.set(ear.s * D, 0, (20 + ear.l) * D); earR.rotation.set(ear.s * D, 0, -(20 + ear.r) * D);
       jawG.rotation.x = clamp(P.jaw, 0, 1.15) * 0.6;
@@ -1950,7 +2036,7 @@ ${S} .sw-n{font-weight:700}
       /* eyes */
       var want = eyes === 0 ? 1 : 0; eyeOpen += (want - eyeOpen) * Math.min(1, DT * 30);
       var open = eyeOpen > 0.3, rz = eyes === 2 ? 0 : Math.PI;
-      eyeL.ball.visible = eyeR.ball.visible = open; eyeL.arc.visible = eyeR.arc.visible = !open;
+      eyeL.ball.visible = eyeR.ball.visible = open; eyeL.arc.visible = eyeR.arc.visible = !open; if (eyeL.lid) eyeL.lid.visible = eyeR.lid.visible = !open;
       if (open) { eyeL.ball.scale.set(2.75, 2.75 * eyeOpen, 2.75); eyeR.ball.scale.set(2.75, 2.75 * eyeOpen, 2.75); } else { eyeL.arc.rotation.z = rz; eyeR.arc.rotation.z = rz; eyeL.arc.position.y = eyeR.arc.position.y = eyes === 2 ? -0.9 : 0.7; }
       /* shadow */
       var low = clamp(P.by / 14, 0, 1), k = clamp(1 - P.lift / 70, 0.3, 1);
@@ -2177,14 +2263,19 @@ ${S} .sw-n{font-weight:700}
     var inner = null, dead = false, paused = false;
     loadThree(function (T3) {
       if (dead) return;
-      if (T3 && glOK()) {
-        try { inner = mount3D(T3); } catch (e) {
-          inner = null; if (window.console) console.warn('lele 3d unavailable, using 2d:', e);
-          [].forEach.call(document.querySelectorAll('.lele-layer,.lele-toggle'), function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
+      var gl = T3 && glOK();
+      function go(gltf) {
+        if (dead) return;
+        if (gl) {
+          try { inner = mount3D(T3, gltf); } catch (e) {
+            inner = null; if (window.console) console.warn('lele 3d unavailable, using 2d:', e);
+            [].forEach.call(document.querySelectorAll('.lele-layer,.lele-toggle'), function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
+          }
         }
+        if (!inner) inner = mount2D();
+        if (paused && inner.pause) inner.pause();
       }
-      if (!inner) inner = mount2D();
-      if (paused && inner.pause) inner.pause();
+      if (gl) loadModel(T3, go); else go(null);
     });
     return {
       pause: function () { paused = true; if (inner) inner.pause(); },
