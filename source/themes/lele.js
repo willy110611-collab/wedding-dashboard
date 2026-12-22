@@ -1293,7 +1293,7 @@ ${S} .sw-n{font-weight:700}
     }
 
     /* ---------- the rig ---------- */
-    var INJ = 1, HIPY = 21, HIPZ = -10, TL = 20, LU = 10, LL = 8.5, LN = 12, RP = 10, HXH = 5.4, HXF = 4.8, NKY = 7.5, NKZ = 20.5, TLY = 7.4, TLZ = 3.6, NA = 0;
+    var MODEL = false, INJ = 1, HIPY = 21, HIPZ = -10, TL = 20, LU = 10, LL = 8.5, LN = 12, RP = 10, HXH = 5.4, HXF = 4.8, NKY = 7.5, NKZ = 20.5, TLY = 7.4, TLZ = 3.6, NA = 0;
     var root = grp(scene), frameG = grp(root), rollG = grp(frameG, 0, RP, 0), torso = grp(rollG, 0, 0, 0, 'YXZ');
     root.scale.setScalar(K);
     function under(y0, span, k) { return function (p) { return clamp((y0 - p.y) / span, 0, 1) * k; }; }
@@ -1469,7 +1469,11 @@ ${S} .sw-n{font-weight:700}
       var dy = P.head.y - P.neck.y, dz = P.head.z - P.neck.z;
       LN = Math.hypot(dy, dz); NA = Math.atan2(dz, dy) / D - BASE3.nk;
       HIPY = hipY; HIPZ = hipZ;   /* torso height in frameG is HIPY - by */
-      INJ = 0.35;                 /* the injured front stance is already in the model's rest pose */
+      INJ = 0; MODEL = true;      /* the injured front stance (right front held up) is the model's rest pose */
+      /* sitting as in the studio photos: upright, rump down, hind legs folded forward, left front straight, right front lifted */
+      POSE3.sit = mix3(SIT3, { bp: 52, by: 13, flu: -52, flk: 0, fru: -30, frk: 40, hlu: 150, hru: 150, hlk: 110, hrk: 110, hla: 30, hra: 30 });
+      POSE3.paw = mix3(POSE3.sit, { fru: 70, frk: 60, fra: -8, hr: -8, look: 0.95 });
+      POSE3.scratch = mix3(POSE3.sit, { hru: 170, hrk: 70, hra: 34, hr: -22, hyaw: -18, hp: 6, broll: -7, look: 0 });
       [legFL, legFR, legHL, legHR].forEach(function (L) { L.low.position.y = -LU; });
       var sk = P.headC.clone().sub(P.head);
       skull.position.copy(sk);
@@ -1490,7 +1494,8 @@ ${S} .sw-n{font-weight:700}
         e[0].arc.scale.setScalar(er / 2.4); e[0].arc.position.z = er * 0.72;
       });
       var hk = headR / 15;
-      [hat1, hat2].forEach(function (h) { h.scale.multiplyScalar(hk); h.position.multiplyScalar(hk); h.position.y += headR * 0.36; h.position.z -= headR * 0.3; });
+      [hat1, hat2].forEach(function (h) { h.scale.multiplyScalar(hk); h.position.multiplyScalar(hk); h.position.y += headR * (h === hat1 ? 0.18 : 0.22); h.position.z -= headR * (h === hat1 ? 0.42 : 0.12); if (h === hat2) h.rotation.x = -0.42; });
+      [scarf1, bow2].forEach(function (g) { g.scale.multiplyScalar(0.72); g.position.multiplyScalar(0.72); g.position.z -= 1.2; g.position.y += 0.6; });
       heldMesh.position.set(0, jawG.position.y - 2, jawG.position.z + 6);
       /* pose the procedural rig at rest, then hang each bone on its group without moving it */
       var hd0 = hdg; hdg = 0; pet.fx = pet.fz = 0;
@@ -1664,7 +1669,15 @@ ${S} .sw-n{font-weight:700}
     function gait(du, run2) {
       var s, c;
       runMode = !!run2;
-      if (run2) {
+      if (run2 && MODEL) {
+        /* the video: he bounds on three legs, hind pair together, the left front alone, the right front tucked */
+        ph += du * 0.105; s = Math.sin(ph); c = Math.cos(ph);
+        O.hlu = O.hru = -2 + 38 * Math.sin(ph + 2.8); O.hlk = O.hrk = 40 * Math.max(0, Math.cos(ph + 2.8));
+        O.flu = 6 + 40 * s; O.flk = 46 * Math.max(0, c); O.fru = 4 * s; O.frk = 6 * Math.max(0, c);
+        O.bp = 9 * Math.sin(ph + 1.2); O.lift = 6 * Math.max(0, Math.sin(ph + 0.9)); O.by = 1.2 * Math.sin(ph + 2.6); O.broll = -2;
+        O.earL = 18 + 14 * Math.sin(ph * 2); O.earR = 18 + 14 * Math.sin(ph * 2 + 0.6); O.esw = -30; O.hp = 4 * s;
+        Tg.nk = 30; Tg.look = 0.12; mouth = 1; tl = 0.14 * s;
+      } else if (run2) {
         ph += du * 0.105; s = Math.sin(ph);
         O.flu = 6 + 44 * s; O.fru = 14 + 22 * Math.sin(ph + 0.5); O.hlu = -4 + 46 * Math.sin(ph + 2.5); O.hru = -4 + 46 * Math.sin(ph + 3);
         O.flk = 50 * Math.max(0, Math.cos(ph)); O.frk = 30 + 30 * Math.max(0, Math.cos(ph + 0.5)); O.hlk = 46 * Math.max(0, Math.cos(ph + 2.5)); O.hrk = 46 * Math.max(0, Math.cos(ph + 3));
@@ -1674,6 +1687,15 @@ ${S} .sw-n{font-weight:700}
       } else {
         ph += du * 0.19; s = Math.sin(ph); c = Math.cos(ph);
         /* 樂樂's right front leg was broken: it swings short and lifted, the left front takes the weight under the chest */
+        if (MODEL) {
+          /* three-legged walk: the left front hops once a stride while the hind legs alternate; the right front stays tucked */
+          O.hru = -4 + 23 * s; O.hlu = -4 - 23 * s; O.hrk = 8 + 34 * Math.max(0, c); O.hlk = 8 + 34 * Math.max(0, -c);
+          O.flu = 24 * s; O.flk = 42 * Math.max(0, c); O.fru = 3 * Math.sin(ph * 2); O.frk = 4 * Math.max(0, c);
+          O.lift = 1.4 * Math.max(0, Math.sin(ph + 0.4)); O.bp = 3.2 * Math.sin(ph + 0.9); O.byaw = 3 * s; O.broll = -3 + 1.2 * c;
+          O.hp = 4 * Math.sin(ph + 0.6); O.hr = -2 * c; O.earL = 4 + 5 * Math.sin(ph + 1); O.earR = 4 + 5 * Math.sin(ph + 1.3);
+          O.esw = -6; if (Tg.look > 0.25) Tg.look = 0.25;
+          return;
+        }
         O.flu = 25 * s; O.hru = -4 + 23 * s; O.fru = 6 - 14 * s; O.hlu = -4 - 23 * s;
         O.flk = 40 * Math.max(0, c); O.hrk = 8 + 34 * Math.max(0, c); O.frk = 22 + 34 * Math.max(0, -c); O.hlk = 8 + 34 * Math.max(0, -c);
         O.by = 0.7 * Math.cos(ph * 2); O.bp = 1.6 * Math.sin(ph * 2 + 0.6); O.byaw = 4 * s; O.broll = 2.4 * c - 2.5; O.hp = 2 * Math.sin(ph * 2 + 0.4) - 3 * Math.max(0, -s); O.hr = -2 * c;
@@ -1775,7 +1797,7 @@ ${S} .sw-n{font-weight:700}
     };
     Bh.pawup = function* () {
       var d = 1.6 + Math.random() * 1.8;
-      yield* hold(d, function (t, u) { var e = Math.min(1, t * 4, (d - t) * 4); setTg('stand'); O.fru = 34 * e; O.frk = 70 * e; O.fla = -6 * e; O.broll = -3 * e; O.hp = -6 * e; Tg.look = 0.6; mouth = 1; wag(14, 10); });
+      yield* hold(d, function (t, u) { var e = Math.min(1, t * 4, (d - t) * 4); setTg('stand'); O.fru = (MODEL ? 40 : 34) * e; O.frk = (MODEL ? 30 : 70) * e; O.fla = -6 * e; O.broll = -3 * e; O.hp = -6 * e; Tg.look = 0.6; mouth = 1; wag(14, 10); });
     };
     function sniffPose() { Tg.nk = 96; Tg.hp = 34; Tg.bp = -7; Tg.flu = 18; Tg.flk = 36; Tg.fru = 18; Tg.frk = 36; Tg.look = 0; Tg.tail = 30; }
     Bh.sniff = function* () {
@@ -2021,7 +2043,7 @@ ${S} .sw-n{font-weight:700}
       setLeg(legHL, HXH, hy, HIPZ, P.hlu, P.hlk, P.hla); setLeg(legHR, -HXH, hy, HIPZ, P.hru, P.hrk, P.hra);
       setLeg(legFL, HXF, fy, fz, P.flu, P.flk, P.fla - INJ * 9); setLeg(legFR, -HXF, fy, fz, P.fru, P.frk + INJ * 10, P.fra + INJ * 4);
       tailG.position.set(0, hy + TLY * cb - TLZ * sb, HIPZ - TLZ * cb - TLY * sb);
-      tailG.rotation.set(-tailS.p * D, P.tyaw * D, wagA * Math.sin(wagPh) * D);
+      if (MODEL) tailG.rotation.set(0, 0, 0); else tailG.rotation.set(-tailS.p * D, P.tyaw * D, wagA * Math.sin(wagPh) * D);
       neckG.position.set(0, hy + NKY * cb + NKZ * sb, HIPZ + NKZ * cb - NKY * sb);
       neckG.rotation.set(P.nk * D, P.nyaw * D, 0);
       var sn = Math.sin((P.nk + NA) * D) * LN;
