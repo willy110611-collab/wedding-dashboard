@@ -1550,6 +1550,7 @@ ${S} .sw-n{font-weight:700}
       wetMuzzle(model, P);
       wireSpine(model, bones.torso);
       wireFore(model, bones.FRl);
+      shortTail(model, bones.tail);
       makeFur(model);
     }
     /* the spine: the model's one torso bone is split into rump, loin and ribcage, blended over the length of the back,
@@ -1611,6 +1612,51 @@ ${S} .sw-n{font-weight:700}
       var a = L.bk / 2 * D, q = L.g[1].quaternion; kX.set(1, 0, 0).applyQuaternion(q);
       L.g[3].quaternion.setFromAxisAngle(kX, a).multiply(q); q.premultiply(qS.setFromAxisAngle(kX, -a));
       L.g[3].position.copy(L.g[2].position).addScaledVector(kP.copy(L.d[1]).applyQuaternion(L.g[3].quaternion), -0.5);
+    }
+    /* her tail, from the street photo and the video: one short stub, a fifth of the back long, set high on the rump, tipped up and back, with a
+       round fluffy end. It is grown out of the same skin (same coat, same curls) on a bone of its own, so it can wag */
+    var stubG = null, STUB = 6.6;
+    function shortTail(model, tb) {
+      var skin = null; model.traverse(function (o) { if (o.isSkinnedMesh && !skin) skin = o; });
+      var g = skin.geometry, sk = skin.skeleton, t = sk.bones.indexOf(tb), n = g.attributes.position.count, v = new THREE.Vector3(), i, k;
+      var to = new THREE.Matrix4().copy(tailG.matrixWorld).invert().multiply(tb.matrixWorld).multiply(sk.boneInverses[t]).multiply(skin.bindMatrix), back = to.clone().invert();
+      /* where the skin of the rump is, going out from the tail bone */
+      var dir = new THREE.Vector3(0, Math.cos(42 * D), -Math.sin(42 * D)), top = 0, seed = 0, sd = 1e9, V = [];
+      for (i = 0; i < n; i++) { v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(to); V.push(v.clone()); var a = v.dot(dir), off = Math.sqrt(Math.max(0, v.lengthSq() - a * a)); if (off < 1.7 && a > top && a < 9) top = a; }
+      var at = dir.clone().multiplyScalar(top - 1.3), want = at.clone().add(new THREE.Vector3(3.2, -0.5, 1.5));
+      for (i = 0; i < n; i++) { var q = V[i].distanceToSquared(want); if (q < sd) { sd = q; seed = i; } }
+      /* how densely the coat is laid on the skin there */
+      var uv = g.attributes.uv, ix = g.index, sum = 0, cnt = 0;
+      for (i = 0; i < ix.count; i += 3) { var A = ix.getX(i), C = ix.getX(i + 1); if (V[A].distanceToSquared(V[seed]) < 6) { var len = V[A].distanceTo(V[C]); if (len > 0.05) { sum += Math.hypot(uv.getX(A) - uv.getX(C), uv.getY(A) - uv.getY(C)) / len; cnt++; } } }
+      var us = cnt ? sum / cnt : 0.01, RN = 18, RL = 12, pos = [], nor = [], uvs = [], idx = [], X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3().crossVectors(X, dir), P = [], N3 = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(back);
+      function rad(u) { return u < 0.62 ? 1.7 + 0.75 * Math.pow(u / 0.62, 1.5) : 2.45 * Math.sqrt(Math.max(0, 1 - Math.pow((u - 0.62) / 0.38, 2))); }
+      for (var y = 0; y <= RL; y++) for (k = 0; k <= RN; k++) {
+        var u = y / RL, w = k / RN * Math.PI * 2, bump_ = 1 + 0.07 * Math.sin(3 * w + 9 * u) + 0.05 * Math.sin(5 * w - 13 * u), rr = rad(u) * (k === RN ? 1 + 0.07 * Math.sin(9 * u) + 0.05 * Math.sin(-13 * u) : bump_), dr = (rad(Math.min(1, u + 0.02)) - rad(Math.max(0, u - 0.02))) / (0.04 * STUB);
+        v.copy(at).addScaledVector(dir, u * STUB).addScaledVector(X, Math.cos(w) * rr).addScaledVector(Z, Math.sin(w) * rr);
+        N3.copy(X).multiplyScalar(Math.cos(w)).addScaledVector(Z, Math.sin(w)).addScaledVector(dir, u > 0.995 ? 30 : -clamp(dr, -6, 6)).normalize().applyMatrix3(nm).normalize();
+        v.applyMatrix4(back); pos.push(v.x, v.y, v.z); nor.push(N3.x, N3.y, N3.z);
+        var fold = Math.abs(k / RN * 2 - 1);   /* there and back, so the coat meets itself without a seam */
+        uvs.push(uv.getX(seed) + (fold - 0.5) * 7 * us, uv.getY(seed) + (u - 0.5) * STUB * us);
+        if (y < RL && k < RN) { var a0 = n + y * (RN + 1) + k, b0 = a0 + RN + 1; idx.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1); }
+      }
+      var m = pos.length / 3, nb = sk.bones.length;
+      /* the triangles must face outward */
+      var p0 = new THREE.Vector3().fromArray(pos, idx[RN * 6 * 5] * 3 - n * 3), e1_ = new THREE.Vector3().fromArray(pos, (idx[RN * 6 * 5 + 1] - n) * 3).sub(p0), e2_ = new THREE.Vector3().fromArray(pos, (idx[RN * 6 * 5 + 2] - n) * 3).sub(p0), nn = new THREE.Vector3().fromArray(nor, idx[RN * 6 * 5] * 3 - n * 3);
+      if (e1_.cross(e2_).dot(nn) < 0) for (i = 0; i < idx.length; i += 3) { k = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = k; }
+      Object.keys(g.attributes).forEach(function (name) {
+        var at0 = g.attributes[name], sz = at0.itemSize, G = ['getX', 'getY', 'getZ', 'getW'], arr = name === 'skinIndex' ? new Uint16Array((n + m) * sz) : new Float32Array((n + m) * sz);
+        for (i = 0; i < n + m; i++) for (k = 0; k < sz; k++) {
+          var j = i - n, x = i < n ? at0[G[k]](i) : name === 'position' ? pos[j * 3 + k] : name === 'normal' ? nor[j * 3 + k] : name === 'uv' ? uvs[j * 2 + k] : name === 'skinIndex' ? (k ? 0 : nb) : name === 'skinWeight' ? (k ? 0 : 1) : at0[G[k]](seed);
+          if (i >= n && name === 'uv2' && k === 0) x *= 1.25;
+          arr[i * sz + k] = x;
+        }
+        g.setAttribute(name, new THREE.BufferAttribute(arr, sz));
+      });
+      var all = new Uint32Array(ix.count + idx.length); for (i = 0; i < ix.count; i++) all[i] = ix.getX(i); all.set(idx, ix.count); g.setIndex(new THREE.BufferAttribute(all, 1));
+      stubG = grp(tailG, at.x, at.y, at.z); root.updateMatrixWorld(true);
+      var b = new THREE.Bone(), bs = sk.bones.slice(), inv = sk.boneInverses.map(function (o) { return o.clone(); }); stubG.add(b); b.updateMatrixWorld(true); bs.push(b);
+      inv.push(new THREE.Matrix4().copy(b.matrixWorld).invert().multiply(tb.matrixWorld).multiply(sk.boneInverses[t]));
+      skin.bind(new THREE.Skeleton(bs, inv), skin.bindMatrix);
     }
     /* a point of the ribcage at rest (from the hip pivot) -> where the bent spine carries it */
     function chestPt(v) { return v.sub(SC).applyQuaternion(chestG.quaternion).add(SC).sub(SL).applyQuaternion(loinG.quaternion).add(SL).applyQuaternion(torso.quaternion).add(torso.position); }
@@ -1948,7 +1994,9 @@ ${S} .sw-n{font-weight:700}
       var tb = doc.getElementById('tabbar'), tr = tb && tb.getBoundingClientRect(), pr = topbar && topbar.getBoundingClientRect();
       var t = pr && pr.height ? pr.bottom : 0, b = VH - 8;
       if (tr && tr.height) { if (tr.top > VH / 2) b = tr.top - 6; else t = Math.max(t, tr.bottom); }
-      B = { l: 40 * S_, r: W - 40 * S_, t: t + 100 * S_, b: b - 4 };
+      /* where the middle of his body may go: half his length stays free on both sides, his front paws above the lower edge, whichever way he faces */
+      var mx = MODEL ? Math.min(68 * K, W * 0.3) : 40 * S_, my = MODEL ? 27 * K : 4;
+      B = { l: mx, r: W - mx, t: t + 100 * S_, b: b - my };
       if (B.t > B.b - 20) B.t = B.b - 20;
       if (B.l > B.r) B.l = B.r = W / 2;
     }
@@ -2017,7 +2065,7 @@ ${S} .sw-n{font-weight:700}
       heldBall = false;
       var fx = pet.fx + Math.sin(hdg) * 24 * K, fz = pet.fz + Math.cos(hdg) * 24 * K;
       f2s(fx, 0, fz, sa);
-      ball.x = clamp(sa.x, 12, W - 12); ball.y = clamp(sa.y, B.t - 30 * S_, B.b); ball.z = Math.max(0, head.wy - 12 * K); ball.vz = 30;
+      ball.x = clamp(sa.x, BR + 4, W - BR - 4); ball.y = clamp(sa.y, B.t - 30 * S_, B.b); ball.z = Math.max(0, head.wy - 12 * K); ball.vz = 30;
       ball.vx = Math.sin(hdg) * 46; ball.vy = Math.cos(hdg) * 24; ball.on = true; ball.s = 1; ballEl.classList.add('on');
     }
     function ballStep() {
@@ -2032,8 +2080,10 @@ ${S} .sw-n{font-weight:700}
         var ox = ball.x, oy = ball.y;
         ball.x += ball.vx * DT; ball.y += ball.vy * DT;
         var k = Math.exp(-(ball.z > 0 ? 0.3 : 1.7) * DT); ball.vx *= k; ball.vy *= k;
-        var l = BR + 4, r = W - BR - 4, t = B.t - 30 * S_, b = B.b;
-        if (ball.x < l) { ball.x = l; ball.vx = Math.abs(ball.vx) * 0.7; } else if (ball.x > r) { ball.x = r; ball.vx = -Math.abs(ball.vx) * 0.7; }
+        /* it turns back where he can still reach it without leaving the screen; let go of nearer the edge, it rolls in by itself */
+        var l = MODEL ? B.l : BR + 4, r = MODEL ? B.r : W - BR - 4, t = B.t - 30 * S_, b = B.b;
+        if (ball.x < l) ball.vx = Math.max(Math.abs(ball.vx) * (ox < l ? 1 : 0.7), l - ball.x > 1 ? 90 : 0); else if (ball.x > r) ball.vx = -Math.max(Math.abs(ball.vx) * (ox > r ? 1 : 0.7), ball.x - r > 1 ? 90 : 0);
+        ball.x = clamp(ball.x, BR + 4, W - BR - 4);
         if (ball.y < t) { ball.y = t; ball.vy = Math.abs(ball.vy) * 0.7; } else if (ball.y > b) { ball.y = b; ball.vy = -Math.abs(ball.vy) * 0.7; }
         var mx = ball.x - ox, mz = (ball.y - oy) / SP, d = Math.hypot(mx, mz);
         if (d > 0.01) { bAxis.set(mz / d, 0, -mx / d); ballQ.setFromAxisAngle(bAxis, d / BR); ballMesh.quaternion.premultiply(ballQ); }
@@ -2279,16 +2329,16 @@ ${S} .sw-n{font-weight:700}
           if (d < reach + 5 && sp < 80 && !ball.drag && ball.z < 6 && Math.abs(angd(Math.atan2(-dx, -dz), hdg)) < 0.5) break;
           if (d < reach + 5) {
             pet.hd = Math.atan2(-dx, -dz); setTg(ball.drag ? 'bow' : 'stand'); Tg.look = 0.9; wag(30, 22); mouth = 1; if (ball.drag) O.lift = Math.abs(Math.sin(T * 9)) * 4;
-            if (d < reach - 6) { pet.fx += dx / d * 30 * DT; pet.fz += dz / d * 30 * DT; moved = 30 * DT; gait(0.6, false); }
-          } else { moveF(bx + dx / d * reach, bz + dz / d * reach, d > 80 * S_ ? (MODEL ? (W < 600 ? 330 : 400) : 250) : 125, d > 80 * S_); Tg.look = 0.8; }
+            if (d < reach - 6) { pet.fx += dx / d * 30 * DT; pet.fz += dz / d * 30 * DT; moved = 30 * DT; if (stayIn()) moved = 0; else gait(0.6, false); }
+          } else { f2s(bx + dx / d * reach, 0, bz + dz / d * reach, sa); s2f(clamp(sa.x, B.l, B.r), clamp(sa.y, B.t, B.b), 0, fa); moveF(fa.x, fa.z, d > 80 * S_ ? (MODEL ? (W < 600 ? 330 : 400) : 250) : 125, d > 80 * S_); Tg.look = 0.8; }
           yield;
         }
         if (!ball.on) break;
         if (MODEL && Math.random() < 0.45) {   /* round the ball with his nose on it before he goes for it */
-          var h0 = hdg, od = Math.random() < 0.5 ? 1 : -1, ot = 0, ow = rand(0.5, 0.8);
+          f2s(pet.fx, 0, pet.fz, sa); var h0 = hdg, od = (sa.x - W / 2) * Math.cos(hdg) > 0 ? 1 : -1, ot = 0, ow = rand(0.5, 0.8);
           while (ot < ow && ball.on && !ball.drag && Math.hypot(ball.vx, ball.vy) < 80) {
             ot += DT; var oh = h0 + od * 2.4 * ot, ox = pet.fx, oz = pet.fz; s2f(ball.x, ball.y, 0, fa);
-            pet.hd = oh; hdgSnap = true; pet.fx = fa.x - Math.sin(oh) * reach; pet.fz = fa.z - Math.cos(oh) * reach; moved = Math.hypot(pet.fx - ox, pet.fz - oz);
+            pet.hd = oh; hdgSnap = true; pet.fx = fa.x - Math.sin(oh) * reach; pet.fz = fa.z - Math.cos(oh) * reach; moved = Math.hypot(pet.fx - ox, pet.fz - oz); if (stayIn()) { pet.fx = ox; pet.fz = oz; moved = 0; break; }
             gait(moved / K, false); Tg.bp = -6; Tg.nk = 66; Tg.hp = 26; Tg.look = 0; mouth = 1; wag(28, 20); yield;
           }
           if (ball.drag || !ball.on) continue;
@@ -2389,15 +2439,16 @@ ${S} .sw-n{font-weight:700}
     /* turn by da about a point of his own frame (px to his left, pz ahead) that stays where it is on the floor */
     function turnAbout(da, px, pz) {
       var c = Math.cos(hdg), n = Math.sin(hdg), cx = pet.fx + (px * c + pz * n) * K, cz = pet.fz + (pz * c - px * n) * K, h = hdg + da;
-      c = Math.cos(h); n = Math.sin(h); pet.fx = cx - (px * c + pz * n) * K; pet.fz = cz - (pz * c - px * n) * K; pet.hd = h; hdgSnap = true; piv = [px, pz];
+      c = Math.cos(h); n = Math.sin(h); pet.fx = cx - (px * c + pz * n) * K; pet.fz = cz - (pz * c - px * n) * K; pet.hd = h; hdgSnap = true; piv = [px, pz]; stayIn();
     }
     /* turn to the side that has more floor */
     function roomSide(R, pz) { var x = Math.cos(hdg) * R * K, m = (pet.x - W / 2); return Math.abs(m) < 0.15 * W || Math.abs(x) < 2 ? (Math.random() < 0.5 ? 1 : -1) : (m * x > 0 ? -1 : 1); }
-    /* a place to lie down where all of him fits, whichever way he turns */
-    function roomy(p) { var mx = Math.min(68 * K, W / 2), my = 54 * K * SP; p.x = clamp(p.x, mx, W - mx); p.y = clamp(p.y, Math.min(B.t, B.b - my), B.b - my); return p; }
+    /* a place where all of him fits, whichever way he turns */
+    function roomy(p) { p.x = clamp(p.x, B.l, B.r); p.y = clamp(p.y, B.t, B.b); return p; }
+    function stayIn() { f2s(pet.fx, 0, pet.fz, sa); var x = clamp(sa.x, B.l, B.r), y = clamp(sa.y, B.t, B.b); if (Math.abs(x - sa.x) + Math.abs(y - sa.y) > 0.5) { s2f(x, y, 0, fa); pet.fx = fa.x; pet.fz = fa.z; return true; } return false; }
     Bh.sleep = function* () {
       since.sleep = T;
-      var p = roomy(pickSpot({ bottom: true }));
+      var p = pickSpot({ bottom: true });
       yield* walkTo(p.x, p.y, { sp: 84 });
       yield* circle(1.25, 6, 2.7);
       yield* turnTo((side() > 0 ? 50 : -50) * D, 1.6);
@@ -2606,7 +2657,8 @@ ${S} .sw-n{font-weight:700}
       tailG.position.set(0, hy + TLY * cb - TLZ * sb, HIPZ - TLZ * cb - TLY * sb);
       if (MODEL) tailG.rotation.set(0, 0, 0); else tailG.rotation.set(-tailS.p * D, P.tyaw * D, wagA * Math.sin(wagPh) * D);
       neckG.position.set(0, hy + NKY * cb + NKZ * sb, HIPZ + NKZ * cb - NKY * sb);
-      if (IK) { chestPt(neckG.position.set(0, NKY, NKZ)); tailG.position.set(0, TLY, -TLZ).applyQuaternion(torso.quaternion).add(torso.position); }
+      if (IK) { chestPt(neckG.position.set(0, NKY, NKZ)); tailG.position.set(0, TLY, -TLZ).applyQuaternion(torso.quaternion).add(torso.position);
+        if (stubG) { tailG.quaternion.copy(torso.quaternion); var wg = Math.sin(wagPh); stubG.rotation.set(clamp((20 - tailS.p) * 0.3, -14, 14) * D, 0, (clamp(wagA, 0, 32) * 1.15 * wg + 0.4 * clamp(P.tyaw, -30, 30)) * D); } }
       neckG.rotation.set(P.nk * D, P.nyaw * D, 0);
       var sn = Math.sin((P.nk + NA) * D) * LN;
       headG.position.set(neckG.position.x + sn * Math.sin(P.nyaw * D), neckG.position.y + Math.cos((P.nk + NA) * D) * LN, neckG.position.z + sn * Math.cos(P.nyaw * D));
@@ -2865,7 +2917,7 @@ ${S} .sw-n{font-weight:700}
       /* dev: screen box around head, rump and paws: left, right, top, bottom */
       ext: function () {
         var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; function add(v, r) { f2s(v.x, v.y, v.z, sa); x0 = Math.min(x0, sa.x - r * K); x1 = Math.max(x1, sa.x + r * K); y0 = Math.min(y0, sa.y - r * K); y1 = Math.max(y1, sa.y + r * K); }
-        add(new THREE.Vector3().setFromMatrixPosition(skull.matrixWorld), 11); add(torso.localToWorld(new THREE.Vector3(0, 1, -5)), 9);
+        add(new THREE.Vector3().setFromMatrixPosition(skull.matrixWorld), 11); add(torso.localToWorld(new THREE.Vector3(0, 1, -5)), 9); if (stubG) add(stubG.localToWorld(new THREE.Vector3(0, 3.4, -3)), 3);
         Object.keys(IK).forEach(function (n) { if (IK[n].g) add(IK[n].g[2].localToWorld(IK[n].d[2].clone()), 2.5); }); return [x0, x1, y0, y1];
       },
       fore: function () { var L = IK.FR; return [Math.round(L.bk), Math.round(L.sw), Math.round(L.lo * 100)]; },
