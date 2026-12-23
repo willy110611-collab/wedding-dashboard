@@ -1615,6 +1615,7 @@ ${S} .sw-n{font-weight:700}
     }
     /* her tail, from the street photo and the video: one short stub, a fifth of the back long, set high on the rump, tipped up and back, with a
        round fluffy end. It is grown out of the same skin (same coat, same curls) on a bone of its own, so it can wag */
+    var JAWMAX = 0.4, flexM = [];
     var ONE_ = new THREE.Vector3(1, 1, 1), tngMesh = null, tngIn = 0, tIn = 0;   /* 1: the tongue lies in the mouth behind the lower teeth */
     var stubG = null, STUB = 6.6, tlS = { x: 0, xv: 0, z: 0, zv: 0, a: 0, k: 0, w: 0, h: 0, e: 55, r: 0 }, tlV = new THREE.Vector3(), tlQ = new THREE.Quaternion();   /* x: tipped forward / up, z: to the side, a: how strongly he is wagging */
     function shortTail(model, tb) {
@@ -1794,7 +1795,11 @@ ${S} .sw-n{font-weight:700}
       mesh(skull, build(vs, cs, id), std('#FFFFFF', 0.36, { vertexColors: true }));
 
       /* ---- stained lips: upper lip and lower lip ---- */
-      var Ux = 4.6, Fu = field(hB, -Ux, Ux, 24.9, 29.4, 60, 34), Fj = field(jB, -Ux, Ux, 22.6, 25.7, 60, 26);
+      /* the smile: from the middle of the mouth outwards the lips curve up to the corners */
+      var jn0 = jawG.children.length, y0_ = new Float32Array(pos.count);
+      function lift(x) { x = Math.abs(x); return 0.85 * ss(0.9, 2.9, x) * (1 - ss(3.4, 4.6, x)); }
+      for (i = 0; i < pos.count; i++) { y0_[i] = pos.getY(i); if (pos.getZ(i) > 21) pos.setY(i, y0_[i] + lift(pos.getX(i)) * Math.exp(-Math.pow((y0_[i] - 25.5) / 1.3, 2)) * ss(21, 23, pos.getZ(i))); }
+      var Ux = 4.6, Fu = field(hB, -Ux, Ux, 24.9, 29.4, 60, 34), Fj = field(jB, -Ux, Ux, 22.6, 26.6, 60, 34);
       patch(skull, P.headC, Fu, -Ux, Ux, 24.9, 29.4, function (g, X, Y, s) {
         g.lineCap = 'round'; var q, x, y;
         /* bare dark skin between the nose and the lip */
@@ -1805,10 +1810,10 @@ ${S} .sw-n{font-weight:700}
         }
         g.strokeStyle = 'rgba(24,10,8,.92)'; g.lineWidth = 0.085 * s; g.beginPath(); g.moveTo(X(0), Y(27.2)); g.lineTo(X(0), Y(26.2)); g.stroke();
       });
-      patch(jawG, P.jaw, Fj, -Ux, Ux, 22.6, 25.7, function (g, X, Y, s) {
+      patch(jawG, P.jaw, Fj, -Ux, Ux, 22.6, 26.6, function (g, X, Y, s) {
         g.lineCap = 'round'; var q, x, y;
         for (q = 0; q < 620; q++) {
-          x = (R() + R() + R() - 1.5) * 2.7; var dn = R() * R() * 2.1; y = 25.6 - 0.1 * Math.abs(x) - dn;
+          x = (R() + R() + R() - 1.5) * 2.7; var dn = R() * R() * 2.1; y = 25.6 - 0.1 * Math.abs(x) + lift(x) - dn;
           stroke(g, X(x), Y(y), Math.PI / 2 - Math.sign(x) * (0.2 + 0.6 * R()), (0.35 + 0.5 * R()) * s, (0.03 + 0.035 * R()) * s, stain((0.25 * (1 - dn / 2.3) * (1 - Math.pow(Math.abs(x) / 4.2, 3))).toFixed(3), R()), (R() - 0.5) * 0.5);
         }
       });
@@ -1835,7 +1840,7 @@ ${S} .sw-n{font-weight:700}
         mesh(parent, build(v, cc, d), std('#FFFFFF', 0.55, { vertexColors: true, side: THREE.DoubleSide }));
       }
       var dens = W < 600 ? 0.6 : 1;
-      locks(jawG, P.jaw, Fj, Math.round(44 * dens), 1.2, 3.6, function (x) { return 25.35 - 0.12 * x - 1.1 * R(); }, 1.15, 0.55);
+      locks(jawG, P.jaw, Fj, Math.round(44 * dens), 1.2, 3.6, function (x) { return 25.35 - 0.12 * x + lift(x) - 1.1 * R(); }, 1.15, 0.55);
 
       /* ---- lower teeth and lip, from the first second of the video: two white canines standing beside the tongue, six small front teeth between them,
          a black wet lip round the front. The upper teeth stay under the beard, as in the video. ---- */
@@ -1848,19 +1853,14 @@ ${S} .sw-n{font-weight:700}
         }
         mesh(jawG, build(v, cc, q), toothMat);
       }
-      /* the model's mouth is sealed by a skin stretched from lip to lip: take that (and its own little tongue) out, and put a real hollow behind it */
-      var keep = [];
+      /* the model's mouth is sealed by a skin stretched from lip to lip: take that (and its own little tongue) out; the hollow behind it is sewn on further down */
+      var keep = [], gone = [];
       for (i = 0; i < ix.count; i += 3) {
-        var tv = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)], wj = tv.map(function (v) { return wt(v, jB) + wt(v, tB); }), inM = tv.every(function (v) { return pos.getZ(v) > 22.5 && Math.abs(pos.getX(v)) < 2.85 && pos.getY(v) < 26.35; });
-        if (inM && (Math.max.apply(null, wj) - Math.min.apply(null, wj) > 0.3 || (wj[0] + wj[1] + wj[2] > 0.4 && wj[0] + wj[1] + wj[2] < 2.6) || tv.some(function (v) { return wt(v, tB) > 0.4; }))) continue;
+        var tv = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)], wj = tv.map(function (v) { return wt(v, jB) + wt(v, tB); }), inM = tv.every(function (v) { return pos.getZ(v) > 22.5 && Math.abs(pos.getX(v)) < 2.9 && y0_[v] < 26.35; });
+        if (inM && (Math.max.apply(null, wj) - Math.min.apply(null, wj) > 0.3 || (wj[0] + wj[1] + wj[2] > 0.4 && wj[0] + wj[1] + wj[2] < 2.6) || tv.some(function (v) { return wt(v, tB) > 0.4; }))) { gone.push(tv); continue; }
         keep.push(tv[0], tv[1], tv[2]);
       }
       geo.setIndex(keep); ix = geo.index;
-      var hol = own(new THREE.SphereGeometry(1, 28, 20)), hp_ = hol.attributes.position, sq = function (e) { return Math.sign(e) * Math.pow(Math.abs(e), 0.5); };   /* a rounded box, so that it reaches into the corners of the mouth */
-      for (i = 0; i < hp_.count; i++) hp_.setXYZ(i, sq(hp_.getX(i)), sq(hp_.getY(i)), sq(hp_.getZ(i)));
-      hol.computeVertexNormals();
-      mesh(skull, hol, std('#3A1418', 0.6, { side: THREE.BackSide }), -P.headC.x, 25.6 - P.headC.y, 22.9 - P.headC.z, 2.85, 1.6, 2.9);
-      [-1, 1].forEach(function (sd) { mesh(skull, ballGeo, std('#3A1418', 0.7), sd * 2.75 - P.headC.x, 25.45 - P.headC.y, 24.5 - P.headC.z, 0.5, 0.9, 1.25); });   /* inside of the cheeks */
       var toothMat = std('#FFFFFF', 0.22, { vertexColors: true, side: THREE.DoubleSide });
       [-1, 1].forEach(function (sd) { tooth(sd * 1.5, 25.05, 26.3, 1.08, 0.21, 0.22, sd * 0.13, 0.12, true); });
       [-0.98, -0.6, -0.2, 0.2, 0.6, 0.98].forEach(function (x, q) { tooth(x, 25.1, 26.36 - 0.1 * x * x, 0.46 + 0.05 * (q % 3 === 1 ? 1 : 0), 0.17, 0.11, 0, 0, false); });
@@ -1874,8 +1874,8 @@ ${S} .sw-n{font-weight:700}
         }
         mesh(parent, build(lv, null, li), std(col, 0.42, { side: THREE.DoubleSide }));
       }
-      band(jawG, P.jaw, 2.35, function (x) { return 25.02 + 0.2 * x * x; }, function (x) { return 26.5 - 0.85 * x * x; }, 0.27, 0.2, '#3B2E33');
-      band(skull, P.headC, 2.9, function (x) { return 25.9 - 0.45 * x * x; }, function (x) { return 26.7 - 1.1 * x * x; }, 0.38, 0.32, '#2C1A19');
+      band(jawG, P.jaw, 2.7, function (x) { return 25.02 + 0.22 * x * x + lift(2.7 * x); }, function (x) { return 26.5 - 1.5 * x * x; }, 0.27, 0.3, '#3B2E33');
+      band(skull, P.headC, 2.95, function (x) { return 25.9 - 0.45 * x * x + lift(2.95 * x) + 0.22 * Math.exp(-x * x / 0.03); }, function (x) { return 26.7 - 1.45 * x * x; }, 0.38, 0.32, '#2C1A19');
       mesh(jawG, ballGeo, std('#A5603F', 0.95), -P.jaw.x, 24.15 - P.jaw.y, 25.3 - P.jaw.z, 2.2, 1.0, 1.0);
       var Fc = { at: function (x, y) { var a = 1 - Math.pow(x / 2.2, 2) - Math.pow((y - 24.15) / 1.0, 2); return a > 0 ? 25.3 + 1.0 * Math.sqrt(a) : 25.6; } };
       locks(jawG, P.jaw, Fc, Math.round(40 * dens), 0.02, 1.7, function () { return 24.95 - 0.5 * R(); }, 1.0, 0.5);
@@ -1886,7 +1886,7 @@ ${S} .sw-n{font-weight:700}
       var nl = 44, nc = 40, pt = new THREE.Vector3(), tn = new THREE.Vector3(); vs = []; cs = []; id = [];
       for (i = 0; i <= nl; i++) {
         var t = 1 - Math.pow(1 - i / nl, 1.35); path.getPoint(t, pt); path.getTangent(t, tn);
-        var end = Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (t - 0.64) / 0.36), 2.2))), hwT = (inn ? 1.38 + 0.06 * ss(0.3, 0.7, t) : 1.26 + 0.52 * ss(0.4, 0.74, t)) * end, thk = 0.30 * Math.pow(end, 0.7);
+        var end = Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (t - 0.64) / 0.36), 2.2))), hwT = (inn ? 1.5 + 0.06 * ss(0.3, 0.7, t) : 1.26 + 0.52 * ss(0.4, 0.74, t)) * end, thk = 0.30 * Math.pow(end, 0.7);
         for (j = 0; j <= nc; j++) {
           var an = j / nc * Math.PI * 2, u = Math.cos(an), f = Math.sin(an), top = f > 0 ? 1 : 0;
           var gv = Math.exp(-Math.pow(u / 0.09, 2)) * ss(1.02, 0.7, t), cup = 0.16 * u * u * end;
@@ -1901,13 +1901,50 @@ ${S} .sw-n{font-weight:700}
       }
       return build(vs, cs, id);
       }
+      /* the corners of the mouth stay up while the jaw drops, so it opens as a U: the skin by its weights, the parts hung on the jaw by a second shape */
+      function corner(x, y) { return ss(1.6, 2.9, Math.abs(x)) * ss(23.0, 24.8, y); }
+      for (i = 0; i < pos.count; i++) {
+        if (pos.getZ(i) < 20.5) continue;
+        var cf = corner(pos.getX(i), pos.getY(i)); if (cf < 0.01 || wt(i, jB) < 0.01) continue;
+        var sI = [ji.getX(i), ji.getY(i), ji.getZ(i), ji.getW(i)], sW = [jw.getX(i), jw.getY(i), jw.getZ(i), jw.getW(i)], mv = 0, hs = -1;
+        for (j = 0; j < 4; j++) if (sI[j] === jB && sW[j] > 0) { mv += sW[j] * cf; sW[j] *= 1 - cf; }
+        for (j = 0; j < 4; j++) if (sI[j] === hB && sW[j] > 0) hs = j;
+        if (hs < 0) { hs = 0; for (j = 1; j < 4; j++) if (sW[j] < sW[hs]) hs = j; mv += sW[hs]; sI[hs] = hB; sW[hs] = 0; }
+        sW[hs] += mv; ji.setXYZW(i, sI[0], sI[1], sI[2], sI[3]); jw.setXYZW(i, sW[0], sW[1], sW[2], sW[3]);
+      }
+      pos.needsUpdate = ji.needsUpdate = jw.needsUpdate = true;
+      /* the hollow of the mouth: a dark pocket sewn to the very edge of that opening and moving with the lips, so nothing shows through at any angle */
+      var pk = {}, pp = [], pi = [], pw = [], pid = [], edge = {}, pn = 0;
+      function pocketV(v) {
+        /* the mesh has seams: the same point can be several vertices */
+        var key = [pos.getX(v), pos.getY(v), pos.getZ(v)].map(function (e) { return e.toFixed(3); }).join();
+        if (pk[key] === undefined) {
+          pk[key] = pn++; var x = pos.getX(v), y = pos.getY(v), z = pos.getZ(v), a = [ji.getX(v), ji.getY(v), ji.getZ(v), ji.getW(v)].map(function (b) { return b === tB ? jB : b; }), w = [jw.getX(v), jw.getY(v), jw.getZ(v), jw.getW(v)];
+          pp.push(x, y, z, x * 0.8, y + (25.9 - y) * 0.25, Math.min(z, 26.2) - 3.4); pi.push.apply(pi, a.concat(a)); pw.push.apply(pw, w.concat(w));
+        }
+        return pk[key] * 2;
+      }
+      gone.forEach(function (t3) {
+        var q = t3.map(pocketV); pid.push(q[0] + 1, q[1] + 1, q[2] + 1);
+        for (var e = 0; e < 3; e++) { var a = q[e], b = q[(e + 1) % 3], kk = Math.min(a, b) + '_' + Math.max(a, b); edge[kk] = edge[kk] ? 0 : [a, b]; if (!edge[kk]) edge[kk] = 0; }
+      });
+      Object.keys(edge).forEach(function (kk) { var e = edge[kk]; if (e) pid.push(e[0], e[1], e[1] + 1, e[0], e[1] + 1, e[0] + 1); });
+      var pg = build(pp, null, pid); pg.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(pi, 4)); pg.setAttribute('skinWeight', new THREE.Float32BufferAttribute(pw, 4));
+      var pm = new THREE.SkinnedMesh(pg, own(new THREE.MeshStandardMaterial({ color: lin('#3A1418'), roughness: 0.7, metalness: 0, side: THREE.DoubleSide, skinning: true })));
+      pm.bind(skin.skeleton, skin.bindMatrix); pm.frustumCulled = false; skin.parent.add(pm); pm.position.copy(skin.position); pm.quaternion.copy(skin.quaternion); pm.scale.copy(skin.scale);
+      jawG.children.slice(jn0).forEach(function (o) {
+        if (!o.isMesh || o.scale.x !== 1 || o.material === toothMat) return;
+        var a = o.geometry.attributes.position, m = new Float32Array(a.count * 3), ca = Math.cos(JAWMAX), sa = Math.sin(JAWMAX);
+        for (var q = 0; q < a.count; q++) { var x = a.getX(q), y = a.getY(q), z = a.getZ(q), f = corner(x + P.jaw.x, y + P.jaw.y); m[q * 3] = x; m[q * 3 + 1] = y + f * (y * ca + z * sa - y); m[q * 3 + 2] = z + f * (z * ca - y * sa - z); }
+        o.geometry.morphAttributes.position = [new THREE.Float32BufferAttribute(m, 3)]; o.material = own(o.material.clone()); o.material.morphTargets = true; o.updateMorphTargets(); o.frustumCulled = false; flexM.push(o);
+      });
       var tOut = tongueShape([[25.7, 24.0], [25.85, 26.0], [25.7, 27.5], [24.95, 28.3], [24.0, 28.55], [23.0, 28.5], [22.2, 28.75]]), tInn = tongueShape([[26.4, 22.6], [26.6, 23.6], [26.6, 24.4], [26.4, 25.1], [26.0, 25.6], [25.68, 25.9], [25.66, 26.12]], true);
       tOut.morphAttributes.position = [tInn.attributes.position]; tOut.morphAttributes.normal = [tInn.attributes.normal];
       tngMesh = mesh(tongueB, tOut, std('#FFFFFF', 0.27, { vertexColors: true, side: THREE.DoubleSide, morphTargets: true, morphNormals: true })); tngMesh.updateMorphTargets(); tngMesh.frustumCulled = false;
     }
     /* soft curly coat: a few see-through layers of the same skin, each a little further out (length per vertex in uv2.x) */
     function makeFur(model) {
-      var skin = null; model.traverse(function (o) { if (o.isSkinnedMesh) skin = o; });
+      var skin = null; model.traverse(function (o) { if (o.isSkinnedMesh && !skin) skin = o; });
       if (!skin || !skin.geometry.attributes.uv2) return;
       var S = 256, n = 13, px = new Uint8Array(S * S * 4), pts = [], i, x, y, seed = 5;
       function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
@@ -2715,7 +2752,8 @@ ${S} .sw-n{font-weight:700}
       headG.position.set(neckG.position.x + sn * Math.sin(P.nyaw * D), neckG.position.y + Math.cos((P.nk + NA) * D) * LN, neckG.position.z + sn * Math.cos(P.nyaw * D));
       headG.rotation.set(P.hp * D - lookP, (P.hyaw + P.nyaw * 0.6) * D + lookY, P.hr * D);
       var eo = IK ? 32 : 20;   /* his ears stand a little away from the cheeks, as in the photos */ earL.rotation.set(ear.s * D, 0, (eo + ear.l) * D); earR.rotation.set(ear.s * D, 0, -(eo + ear.r) * D);
-      jawG.rotation.x = clamp(P.jaw, 0, 1.15) * (MODEL ? 0.26 : 0.6);
+      jawG.rotation.x = clamp(P.jaw, 0, 1.15) * (MODEL ? 0.28 + 0.12 * tngIn : 0.6);
+      for (var fq = 0; fq < flexM.length; fq++) flexM[fq].morphTargetInfluences[0] = jawG.rotation.x / JAWMAX;
       var tg = clamp(P.tng, 0, 1.2);
       tongueG.visible = !MODEL && tg > 0.04;
       if (MODEL) { ONE_.set(1, 1, 1); var ts = clamp(0.62 + 0.42 * tg + tl, 0.5, 1.4); tongueB.scale.set(0.94 + 0.06 * tg, ts, 0.8 + 0.2 * ts); tongueB.rotation.set(0.1 * tl + tc, 0.4 * tr * D, tr * D * 0.8);
@@ -2725,7 +2763,7 @@ ${S} .sw-n{font-weight:700}
       /* eyes */
       if (eyeL.wet) {
         /* open, closed (the upper lid comes down over the eye), or a happy squint with both lids half way */
-        var lu = eyes === 0 ? 0.9 : eyes === 1 ? -0.42 : 0.68, ll = eyes === 0 ? -0.97 : eyes === 1 ? -0.44 : -0.48, lq = 1 - Math.exp(-DT * (eyes === 2 ? 13 : 32)), lv = eyeL.wet.material.uniforms.lid.value;
+        var hap = MODEL && mouth === 1 || tIn ? 1 : 0, lu = eyes === 0 ? 0.9 - 0.05 * hap : eyes === 1 ? -0.42 : 0.68, ll = eyes === 0 ? -0.97 + 0.3 * hap : eyes === 1 ? -0.44 : -0.48, lq = 1 - Math.exp(-DT * (eyes === 2 ? 13 : 32)), lv = eyeL.wet.material.uniforms.lid.value;
         lv.x += (lu - lv.x) * lq; lv.y += (ll - lv.y) * lq; eyeR.wet.material.uniforms.lid.value.copy(lv);
       } else {
       var want = eyes === 0 ? 1 : 0; eyeOpen += (want - eyeOpen) * Math.min(1, DT * 30);
