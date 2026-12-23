@@ -1145,7 +1145,7 @@ ${S} .sw-n{font-weight:700}
 
   /* pose channels of the 3D rig (degrees / model units; the model is ~62 units tall) */
   var CH3 = ['by', 'bp', 'roll', 'lift', 'sx', 'sy', 'byaw', 'broll', 'flu', 'flk', 'fla', 'fru', 'frk', 'fra', 'hlu', 'hlk', 'hla', 'hru', 'hrk', 'hra',
-    'nk', 'nyaw', 'hyaw', 'hp', 'hr', 'earL', 'earR', 'esw', 'tail', 'tyaw', 'jaw', 'tng', 'look', 'pl', 'frp', 'hrp'];
+    'nk', 'nyaw', 'hyaw', 'hp', 'hr', 'earL', 'earR', 'esw', 'tail', 'tyaw', 'jaw', 'tng', 'look', 'pl', 'frp', 'hrp', 'spp', 'spy', 'spt'];   /* sp*: the spine. spp + rounds the back, spy + bends him to his left, spt twists shoulders against hips */
   var BASE3 = {}; CH3.forEach(function (k) { BASE3[k] = 0; });
   BASE3.sx = 1; BASE3.sy = 1; BASE3.nk = 16; BASE3.tail = 20; BASE3.look = 0.5; BASE3.hla = 3; BASE3.hra = 3; BASE3.pl = 1; BASE3.hrp = 1;
   var SIT3 = { by: 12, bp: 38, hlu: 100, hlk: 95, hru: 100, hrk: 95, hla: 36, hra: 36, nk: 4, tail: 48, look: 0.9 };
@@ -1499,6 +1499,9 @@ ${S} .sw-n{font-weight:700}
       /* shaking hands: he offers the right front, the one that never carries weight; the left one stands */
       POSE3.paw = mix3(POSE3.sit, { fru: 98, frk: 0, broll: 3, hr: -8, look: 0.95 });
       POSE3.scratch = mix3(POSE3.sit, { hrp: 0, hru: 138, hrk: 14, hra: 30, hr: -26, hyaw: -34, nyaw: -22, nk: 20, hp: 18, broll: 9, look: 0 });
+      /* how the back lies in each pose */
+      var SPINE = { sit: [13, 0, 0], paw: [12, 5, 4], scratch: [14, -14, -5], lie: [5, 7, 3], chin: [3, 7, 3], sleep: [15, -20, -4], side: [8, 0, 0], roll: [12, 0, 0], bow: [-13, 0, 0], reach: [-17, 0, 0], trail: [-9, 0, 0], pounce: [-9, 5, 0], nose: [-6, 0, 0], eat: [9, 0, 0], sniff: [9, 0, 0], dangle: [14, 0, 0] };
+      Object.keys(SPINE).forEach(function (n) { POSE3[n].spp = SPINE[n][0]; POSE3[n].spy = SPINE[n][1]; POSE3[n].spt = SPINE[n][2]; });
       [legFL, legFR, legHL, legHR].forEach(function (L) { L.low.position.y = -LU; });
       var sk = P.headC.clone().sub(P.head);
       skull.position.copy(sk);
@@ -1545,8 +1548,33 @@ ${S} .sw-n{font-weight:700}
         if (bones[b] && grpObj) grpObj.attach(bones[b]);
       });
       wetMuzzle(model, P);
+      wireSpine(model, bones.torso);
       makeFur(model);
     }
+    /* the spine: the model's one torso bone is split into rump, loin and ribcage, blended over the length of the back,
+       so shoulders and hips can bend, round and twist against each other */
+    var loinG = grp(torso), chestG = grp(loinG), SL = new THREE.Vector3(0, 4.4, 6), SC = new THREE.Vector3(0, 4.4, 15.5);
+    function wireSpine(model, tb) {
+      var skin = null; model.traverse(function (o) { if (o.isSkinnedMesh && !skin) skin = o; });
+      loinG.position.copy(SL); chestG.position.copy(SC).sub(SL); root.updateMatrixWorld(true);
+      var sk = skin.skeleton, t = sk.bones.indexOf(tb), nb = sk.bones.length, bs = sk.bones.slice(), inv = sk.boneInverses.map(function (m) { return m.clone(); });
+      [loinG, chestG].forEach(function (g) {
+        var b = new THREE.Bone(); g.add(b); b.updateMatrixWorld(true); bs.push(b);
+        inv.push(new THREE.Matrix4().copy(b.matrixWorld).invert().multiply(tb.matrixWorld).multiply(sk.boneInverses[t]));
+      });
+      var g = skin.geometry, P0 = g.attributes.position, J = g.attributes.skinIndex, Wt = g.attributes.skinWeight, n = P0.count, j2 = new Uint16Array(n * 4), w2 = new Float32Array(n * 4), G = ['getX', 'getY', 'getZ', 'getW'];
+      function ss(a, b, x) { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+      for (var i = 0; i < n; i++) {
+        var L = [], q, z = P0.getZ(i), a = ss(-11, 3, z), b2 = ss(-1, 12, z), sum = 0;
+        for (q = 0; q < 4; q++) { var w = Wt[G[q]](i), j = J[G[q]](i); if (w <= 0) continue; if (j === t) L.push([w * (1 - a), t], [w * (a - b2), nb], [w * b2, nb + 1]); else L.push([w, j]); }
+        L.sort(function (x, y) { return y[0] - x[0]; }); L = L.slice(0, 4); L.forEach(function (e) { sum += e[0]; });
+        for (q = 0; q < L.length; q++) { j2[i * 4 + q] = L[q][1]; w2[i * 4 + q] = L[q][0] / sum; }
+      }
+      g.setAttribute('skinIndex', new THREE.BufferAttribute(j2, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w2, 4));
+      skin.bind(new THREE.Skeleton(bs, inv), skin.bindMatrix);
+    }
+    /* a point of the ribcage at rest (from the hip pivot) -> where the bent spine carries it */
+    function chestPt(v) { return v.sub(SC).applyQuaternion(chestG.quaternion).add(SC).sub(SL).applyQuaternion(loinG.quaternion).add(SL).applyQuaternion(torso.quaternion).add(torso.position); }
     /* 樂樂's eyes, from the close-up photos: almost round, brown so dark it reads black with a warm glow low in the iris, a broad soft
        window reflection near the top, black lid rims, a thin wet line along the lower lid and a few hairs lying over it.
        lid.x / lid.y = height of the upper / lower lid edge (1 .. -1 of the eye's half height) */
@@ -1656,7 +1684,7 @@ ${S} .sw-n{font-weight:700}
       for (i = 0; i < pos.count; i++) {
         var sx = Math.abs(pos.getX(i)), sy = pos.getY(i) - (25.55 - 0.05 * sx), sz = pos.getZ(i), n0 = 0.5 + 0.5 * Math.sin(sx * 7 + pos.getX(i) * 2 + 4 * Math.sin(sy * 3));
         if (sz > 22 && sx < 5.2 && sy > -3.4 && sy < 2.2) st[i] = 0.42 * ss(3.6, 1.0, sx) * ss(22, 24.5, sz) * (sy > 0 ? ss(0.7 + 0.4 * n0 + 1.0 * ss(1.3, 0.4, sx), -0.1, sy) : ss(-1.5 - 1.2 * n0, -0.1, sy)) * (0.78 + 0.22 * n0);
-        if (wt(i, tB) > 0.02 || (sx < 2.6 && sz > 22 && sz < 26.7 && Math.abs(pos.getY(i) - 25.5) < 0.9) || (sx < 1.75 && sz > 22 && pos.getY(i) > 23.7 && wt(i, jB) > 0.4)) st[i] = 1.6;   /* the back of the mouth is dark */
+        if (wt(i, tB) > 0.02 || (sx < 2.6 && sz > 22 && sz < 26.7 && Math.abs(pos.getY(i) - 25.5) < 0.9) || (sx < 1.75 && sz > 22 && pos.getY(i) > 24.7 && wt(i, jB) > 0.4)) st[i] = 1.6; else if (sx < 2.3 && sz > 22 && pos.getY(i) > 21.5 && pos.getY(i) <= 24.7 && wt(i, jB) + wt(i, tB) > 0.3) st[i] = -1;   /* chin under the tongue: plain coat */   /* the back of the mouth is dark */
       }
       geo.setAttribute('aStain', new THREE.BufferAttribute(st, 1));
 
@@ -1766,7 +1794,7 @@ ${S} .sw-n{font-weight:700}
           sh.vertexShader = 'uniform float uH;\nattribute vec2 uv2;\nattribute float aStain;\nvarying float vStain;\nvarying float vFur;\nvarying vec2 vTuft;\n' + sh.vertexShader
             .replace('#include <begin_vertex>', '#include <begin_vertex>\n vStain = aStain; vFur = uv2.x; vTuft = uv; transformed += objectNormal * (uv2.x * 0.95 * uH);');
           sh.fragmentShader = 'uniform float uH;\nuniform sampler2D uTuft;\nuniform vec3 uRimC;\nvarying float vStain;\nvarying float vFur;\nvarying vec2 vTuft;\n' + sh.fragmentShader
-            .replace('#include <map_fragment>', '#include <map_fragment>\n float lh = texture2D(uTuft, vTuft * 7.0 + 0.012 * uH * vec2(sin(uH * 5.0), cos(uH * 5.0))).r;\n if (uH > 0.0) { if (vFur < 0.06 || lh < uH * 0.93) discard; }\n diffuseColor.rgb *= mix(1.0, 0.7 + 0.5 * max(uH, lh * 0.55), clamp(vFur * 1.6, 0.0, 1.0));\n diffuseColor.rgb *= mix(vec3(1.0), vec3(0.46, 0.33, 0.27) * (0.7 + 0.9 * lh), clamp(vStain * (0.75 + 0.5 * lh), 0.0, 1.0));\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.018, 0.018), smoothstep(0.95, 1.25, vStain));')
+            .replace('#include <map_fragment>', '#include <map_fragment>\n float lh = texture2D(uTuft, vTuft * 7.0 + 0.012 * uH * vec2(sin(uH * 5.0), cos(uH * 5.0))).r;\n if (uH > 0.0) { if (vFur < 0.06 || lh < uH * 0.93) discard; }\n diffuseColor.rgb *= mix(1.0, 0.7 + 0.5 * max(uH, lh * 0.55), clamp(vFur * 1.6, 0.0, 1.0));\n diffuseColor.rgb *= mix(vec3(1.0), vec3(0.46, 0.33, 0.27) * (0.7 + 0.9 * lh), clamp(vStain * (0.75 + 0.5 * lh), 0.0, 1.0));\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.018, 0.018), smoothstep(0.95, 1.25, vStain));\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.70, 0.30, 0.165) * (0.8 + 0.4 * lh), smoothstep(0.25, 0.8, -vStain));')
             .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n float leleRim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.4);\n totalEmissiveRadiance += 0.3 * leleRim * uRimC * diffuseColor.rgb;');
         };
         mat.customProgramCacheKey = function () { return 'lele-coat'; };
@@ -1784,7 +1812,7 @@ ${S} .sw-n{font-weight:700}
     function aim(g, at, rest, dir) { g.position.copy(at); basis(rest, mA).transpose(); basis(dir, mB).multiply(mA); g.quaternion.setFromRotationMatrix(mB); }
     function legIK(n, u, k, a, plant) {
       var L = IK[n], l = L.H / 2, ga = n === 'FR' ? GA * RG : GA, held = L.front && L.side < 0 ? (1 - clamp(Pf.frp, 0, 1)) * (1 - ga) : 0, gf = GF[n], gnd = 1.3 - RP, up = Math.cos(Pf.roll * D) > 0.6;
-      kH.copy(L.A).sub(IK.T).applyQuaternion(torso.quaternion).add(torso.position);
+      kH.copy(L.A).sub(IK.T); if (L.front) chestPt(kH); else kH.applyQuaternion(torso.quaternion).add(torso.position);
       /* where the paw wants to be: under its own joint, swung by the pose's angles */
       kE.set(L.E.x + L.side * 2 * l * Math.sin(a * D), kH.y - L.H + 2 * l - l * Math.cos(u * D) - l * Math.cos((u - k) * D), kH.z + L.E.z - L.A.z + l * Math.sin(u * D) + l * Math.sin((u - k) * D));
       if (n === 'FL') kE.x += (0.4 - L.E.x) * plant;                       /* the good front leg stands under the middle of his chest */
@@ -1848,7 +1876,7 @@ ${S} .sw-n{font-weight:700}
     var ball = { on: false, x: 0, y: 0, vx: 0, vy: 0, z: 0, vz: 0, drag: false, life: 0, samples: [], s: 0 };
     var ptr = { x: 0, y: 0, t: -9 }, lookY = 0, lookP = 0, lookYv = 0, lookPv = 0, lookMode = 0, lookPt = { x: 0, y: 0, z: 0 };
     var head = { x: 0, y: 0, wy: 40, pwy: 40, vy: 0 }, ear = { l: 0, lv: 0, r: 0, rv: 0, s: 0, sv: 0 }, tailS = { p: 20, v: 0 };
-    var studio = null;
+    var studio = null, spn = { p: 0, v: 0 };
     if (gltf) useModel(gltf);
     function setTg(name) { var p = POSE3[name], k; for (k in BASE3) Tg[k] = BASE3[k]; if (p) for (k in p) Tg[k] = p[k]; }
     function wag(a, s) { wagA = a; wagS = s; }
@@ -1983,6 +2011,7 @@ ${S} .sw-n{font-weight:700}
           stride(GF.FR, q - 0.6, bf + 0.05, S * (bf + 0.05) / be, 6.8, 74); GF.FR[1] += 0.45; GF.FR[0] -= 0.8;
           O.by = 1.4 + 0.9 * Math.cos(TAU * (q - 0.1)); O.lift = 2 * bump(q, 0.52, 0.1) + 1.3 * bump(q, 0.95, 0.08);
           O.bp = 1 + 10 * Math.cos(TAU * (q - 0.2)); O.broll = -1.5 - 1.5 * Math.cos(TAU * (q - 0.7)); O.byaw = 1.5 * s;
+          O.spp = 3 + 17 * Math.cos(TAU * (q - 0.98)); O.spy = 3.5 * Math.sin(TAU * (q - 0.1)); O.spt = 5 * Math.cos(TAU * (q - 0.62));   /* gathers with a round back, stretches out long */
           O.nk = 6 * Math.cos(TAU * (q - 0.74)); O.hp = 3.5 * Math.cos(TAU * (q - 0.74));
           /* ears, measured frame by frame from the video (8 frames a stride): they hang as he rises and fly up just after the front paw lands;
              his left one flips past the top of his head, higher on every other stride, the right one reaches about level */
@@ -1993,6 +2022,7 @@ ${S} .sw-n{font-weight:700}
           var am = clamp(v / 32, 0.3, 1), hop = Math.cos(TAU * (q - 0.18)), nod = Math.cos(TAU * (q - 0.58));     /* hop: +1 with the front paw at its highest; nod: +1 just after it lands */
           stride(GF.HL, q - 0.07, be, S, 2.2 + 1.6 * am, 30); stride(GF.HR, q + 0.05, be, S, 2.2 + 1.6 * am, 30); stride(GF.FL, q - 0.37, bf, S * bf / be, 2.6 + 2.2 * am, 58);
           O.bp = (0.8 + 4.6 * hop) * am; O.by = 0.5 - 0.6 * Math.cos(TAU * (q - 0.3)) * am; O.byaw = 1.2 * s * am; O.broll = (-1.2 - 1.4 * nod) * am;
+          O.spp = (2 + 11 * Math.cos(TAU * (q - 0.02))) * am; O.spy = 9 * Math.sin(TAU * (q - 0.15)) * am; O.spt = 6.5 * Math.cos(TAU * (q - 0.6)) * am;   /* back rounds as the hind legs come under, shoulder dips onto the lone front paw */
           O.nk = 5 * nod * am; O.hp = 3.2 * Math.cos(TAU * (q - 0.64)) * am; O.hr = 1.2 * nod * am; O.fru = 5 * hop * am; O.frk = 9 * Math.cos(TAU * (q - 0.3)) * am;
           var fw = Math.pow(0.5 + 0.5 * Math.cos(TAU * (q - 0.56)), 1.4) * am; O.earL = -2 + 30 * fw; O.earR = -2 + 24 * fw; O.esw = -6; if (Tg.look > 0.25) Tg.look = 0.25;
         }
@@ -2095,6 +2125,7 @@ ${S} .sw-n{font-weight:700}
       yield* hold(rand(2.4, 3.6), function (t) { setTg('sit'); wag(10, 8); smile(t, 1); });
     };
     /* getting up to go (frames 38-51): a glance one way, then the head whips round, the body swings after it on the hind legs, ears flying */
+    var TAU2 = 5.2;
     function* whirl(to) {
       var d0 = angd(to, hdg), dirc = d0 >= 0 ? 1 : -1, was = sitting(), a0, t = 0, dur;
       if (Math.abs(d0) < 0.9 && !was) return;
@@ -2103,7 +2134,7 @@ ${S} .sw-n{font-weight:700}
       while (t < dur) {
         t += DT; var u = Math.min(1, t / dur), e = u * u * (3 - 2 * u), p = Math.sin(Math.PI * u);
         pet.hd = a0 + d0 * e; hdgSnap = true; setTg('stand'); Tg.look = 0; mouth = 1;
-        O.hyaw = 40 * dirc * Math.sin(Math.PI * Math.sqrt(u)); O.nyaw = 14 * dirc * p; O.hr = 9 * dirc * p; O.bp = 8 * p; O.broll = -6 * dirc * p; O.earL = O.earR = 58 * p;
+        O.hyaw = 40 * dirc * Math.sin(Math.PI * Math.sqrt(u)); O.nyaw = 14 * dirc * p; O.hr = 9 * dirc * p; O.bp = 8 * p; O.broll = -6 * dirc * p; O.spy = 20 * dirc * Math.sin(TAU2 * u); O.earL = O.earR = 58 * p;
         yield;
       }
       pet.hd = to;
@@ -2118,7 +2149,7 @@ ${S} .sw-n{font-weight:700}
       yield* hold(1.0, function (t, u) {
         setTg('stand'); Tg.look = 0.2;
         var w = Math.sin(t * 36), en = Math.sin(u * Math.PI);
-        O.hr = 24 * w * en; O.broll = -12 * Math.sin(t * 36 - 0.9) * en; O.byaw = 4 * w * en; O.earL = 78 * Math.max(0, w) * en + 14 * en; O.earR = 78 * Math.max(0, -w) * en + 14 * en;
+        O.hr = 24 * w * en; O.broll = -9 * Math.sin(t * 36 - 1.5) * en; O.spt = 24 * Math.sin(t * 36 - 0.7) * en; O.spy = 5 * Math.sin(t * 36 - 0.4) * en; O.byaw = 4 * w * en; O.earL = 78 * Math.max(0, w) * en + 14 * en; O.earR = 78 * Math.max(0, -w) * en + 14 * en;
         O.sx = 0.03 * w * en; eyes = 1; wag(24 * en, 36); O.tyaw = 20 * Math.sin(t * 36 - 1.6) * en;
       });
       yield* hold(0.3, function () { setTg('stand'); });
@@ -2131,7 +2162,7 @@ ${S} .sw-n{font-weight:700}
     function sniffPose(t, still) {
       var on = t % 1.15 < 0.8 ? 1 : 0, sw = Math.sin(t * (still ? 2.5 : 3.4));
       setTg('sniff'); mouth = 3; tl = -0.2; Tg.nyaw = (still ? 24 : 15) * sw; Tg.hyaw = 8 * sw; Tg.hr = -6 * sw;
-      O.hp += on * 2.4 * Math.sin(t * 33); O.nk += on * 1.2 * Math.sin(t * 33 + 1); if (still) { O.byaw += 3.5 * Math.sin(t * 2.5 - 0.7); O.bp += 1.5 * Math.sin(t * 1.7); }
+      O.hp += on * 2.4 * Math.sin(t * 33); O.nk += on * 1.2 * Math.sin(t * 33 + 1); if (still) { O.byaw += 2 * Math.sin(t * 2.5 - 0.7); O.spy += 9 * Math.sin(t * 2.5 - 0.35); O.bp += 1.5 * Math.sin(t * 1.7); }
       O.earL += 5 * Math.sin(t * 5); O.earR += 5 * Math.sin(t * 5 + 0.6); wag(10, 7);
     }
     Bh.sniff = function* () {
@@ -2264,7 +2295,7 @@ ${S} .sw-n{font-weight:700}
         var st = sp * S_ * DT; a += st / R;
         var h = a0 + a * dirc; pet.hd = h; hdgSnap = true;
         pet.fx = cx - Math.cos(h) * R * dirc; pet.fz = cz + Math.sin(h) * R * dirc; moved = st;
-        gait(st / K * 1.2, false); Tg.nk = 60; Tg.hp = 18; Tg.look = 0;
+        gait(st / K * 1.2, false); Tg.nk = 60; Tg.hp = 18; Tg.look = 0; O.spy += 16 * dirc;
         yield;
       }
     }
@@ -2285,10 +2316,10 @@ ${S} .sw-n{font-weight:700}
       heartUp(); heartUp(); faceCam(rand(8, 26));
       for (var i = 0; i < 2; i++) {
         if (i) heartUp();
-        yield* hold(0.14, function (t, u) { setTg('stand'); Tg.by = 4; Tg.flk = 30; Tg.frk = 30; Tg.flu = 14; Tg.fru = 14; Tg.hlu = 26; Tg.hru = 26; Tg.hlk = 46; Tg.hrk = 46; O.sy = -0.1 * u; O.sx = 0.06 * u; eyes = 2; mouth = 1; wag(30, 24); });
+        yield* hold(0.14, function (t, u) { setTg('stand'); Tg.by = 4; Tg.flk = 30; Tg.frk = 30; Tg.flu = 14; Tg.fru = 14; Tg.hlu = 26; Tg.hru = 26; Tg.hlk = 46; Tg.hrk = 46; O.spp = 14 * u; O.sy = -0.1 * u; O.sx = 0.06 * u; eyes = 2; mouth = 1; wag(30, 24); });
         yield* hold(0.46, function (t, u) {
           var s = Math.sin(u * Math.PI);
-          setTg('stand'); Tg.hp = -12; O.lift = 4.5 * s; O.flu = 56 * s; O.fru = 50 * s; O.flk = 78 * s; O.frk = 40 * s; O.hlu = -8 * s; O.hru = -4 * s; O.bp = 36 * Math.sin(Math.PI * Math.pow(u, 0.85)); O.earL = O.earR = 64 * bump(u, 0.72, 0.34);
+          setTg('stand'); Tg.hp = -12; O.lift = 4.5 * s; O.flu = 56 * s; O.fru = 50 * s; O.flk = 78 * s; O.frk = 40 * s; O.hlu = -8 * s; O.hru = -4 * s; O.bp = 36 * Math.sin(Math.PI * Math.pow(u, 0.85)); O.spp = 12 * Math.cos(Math.PI * 2 * u) - 4; O.earL = O.earR = 64 * bump(u, 0.72, 0.34);
           O.sy = u < 0.12 ? 0.12 : (u > 0.9 ? -0.12 : 0.04 * s); O.sx = u > 0.9 ? 0.08 : -0.03 * s; eyes = 2; mouth = 1; wag(30, 24);
         });
       }
@@ -2300,7 +2331,7 @@ ${S} .sw-n{font-weight:700}
         t += DT;
         var u = Math.min(1, t / dur), e = u * u * (3 - 2 * u);
         pet.hd = a0 + e * Math.PI * 4 * dirc; hdgSnap = true;
-        setTg('stand'); gait(1.9, false); Tg.look = 0; Tg.hyaw = 26 * dirc; Tg.tyaw = -30 * dirc; O.broll = -8 * dirc; O.lift = 1.5 * Math.abs(Math.sin(t * 16));
+        setTg('stand'); gait(1.9, false); Tg.look = 0; Tg.hyaw = 26 * dirc; Tg.tyaw = -30 * dirc; O.broll = -8 * dirc; O.spy += 8 * dirc; O.lift = 1.5 * Math.abs(Math.sin(t * 16));
         mouth = 1; wag(26, 20); O.earL = O.earR = 52 * Math.sin(Math.PI * u);
         yield;
       }
@@ -2316,15 +2347,15 @@ ${S} .sw-n{font-weight:700}
       a0 = cur.roll;
       function at(r) { Tg.roll = r * dirc; force('roll', r * dirc); }
       function ease(u) { return u * u * (3 - 2 * u); }
-      yield* hold(0.62, function (t, u) { setTg(u < 0.45 ? 'side' : 'roll'); at(a0 * dirc + (158 - a0 * dirc) * ease(u)); Tg.hyaw = 36 * sd * u; eyes = 2; mouth = 1; tr = 105 * sd * u; tl = -0.15 * u; O.earL = O.earR = 26 * Math.sin(Math.PI * u); });
+      yield* hold(0.62, function (t, u) { setTg(u < 0.45 ? 'side' : 'roll'); at(a0 * dirc + (158 - a0 * dirc) * ease(u)); Tg.hyaw = 36 * sd * u; eyes = 2; mouth = 1; tr = 58 * sd * u; tl = -0.15 * u; O.earL = O.earR = 26 * Math.sin(Math.PI * u); });
       /* wriggling: the back rubs from side to side, shoulders and rump against each other, the head swinging the other way; legs loose, a few kicks */
       yield* hold(3, function (t, u) {
         var e = Math.min(1, t * 3, (3 - t) * 3), w = Math.sin(t * 9.5), w2 = Math.sin(t * 9.5 - 0.9), kick = Math.pow(Math.max(0, Math.sin(t * 2.1 - 0.4)), 4);
-        setTg('roll'); at(158 + e * 15 * Math.sin(t * 4.75) + e * 5 * w); Tg.hyaw = sd * 38; tr = sd * 105 + 10 * w;
-        O.byaw = 9 * w * e; O.nyaw = -15 * w2 * e; O.hr = 9 * w2 * e; O.hp = 5 * Math.sin(t * 4.75 + 1) * e;
+        setTg('roll'); at(158 + e * 15 * Math.sin(t * 4.75) + e * 5 * w); Tg.hyaw = sd * 38; tr = sd * 58 + 10 * w;
+        O.byaw = 5 * w * e; O.spy = 24 * w * e; O.spt = 14 * w2 * e; O.spp = 5 * Math.sin(t * 4.75) * e; O.nyaw = -15 * w2 * e; O.hr = 9 * w2 * e; O.hp = 5 * Math.sin(t * 4.75 + 1) * e;
         O.hlu = 9 * w * e - 26 * kick; O.hlk = -34 * kick * (0.6 + 0.4 * Math.sin(t * 19)); O.hru = -9 * w * e; O.hrk = 12 * w2 * e;
         O.flu = 9 * w2 * e; O.flk = 14 * Math.sin(t * 9.5 + 1.2) * e; O.fru = 6 * w * e; O.frk = 6 * w2 * e; O.earL = 8 * w; O.earR = -8 * w;
-        eyes = u > 0.42 && u < 0.58 ? 0 : 2; mouth = 1; tl = -0.15 + 0.08 * Math.sin(t * 19);
+        eyes = u > 0.42 && u < 0.58 ? 0 : 2; mouth = 3; Tg.jaw = 0.16; Tg.tng = 1; tl = -0.15 + 0.08 * Math.sin(t * 19);
         if (t > h) { h = t + 0.7; heart(pet.x + rand(-16, 16) * S_, pet.y - 44 * S_); }
       });
       /* on over the other side and up on his elbows */
@@ -2356,7 +2387,7 @@ ${S} .sw-n{font-weight:700}
     };
     Bh.wag = function* () {
       heartUp();
-      yield* hold(1.5, function (t) { setTg('stand'); O.byaw = 10 * Math.sin(t * 22); O.broll = 5 * Math.sin(t * 22 + 1); O.hyaw = -9 * Math.sin(t * 22 - 0.3); O.hr = 6 * Math.sin(t * 11); Tg.jaw = 0.85; O.earL = O.earR = 10 + 8 * Math.sin(t * 22); eyes = 2; mouth = 1; tl = 0.12 * Math.sin(t * 15); wag(46, 26); });
+      yield* hold(1.5, function (t) { setTg('stand'); O.byaw = 4 * Math.sin(t * 22); if (MODEL) { O.spy = 17 * Math.sin(t * 22 - 0.5); O.spt = 6 * Math.sin(t * 22 + 0.6); } O.broll = 3 * Math.sin(t * 22 + 1); O.hyaw = -9 * Math.sin(t * 22 - 0.3); O.hr = 6 * Math.sin(t * 11); Tg.jaw = 0.85; O.earL = O.earR = 10 + 8 * Math.sin(t * 22); eyes = 2; mouth = 1; tl = 0.12 * Math.sin(t * 15); wag(46, 26); });
     };
     /* where the pad of his right front paw is on screen */
     function pawXY() { v3.copy(IK.FR.d[2]); IK.FR.g[2].localToWorld(v3); return f2s(v3.x, v3.y, v3.z, { x: 0, y: 0 }); }
@@ -2459,6 +2490,11 @@ ${S} .sw-n{font-weight:700}
       rollG.rotation.z = P.roll * D;
       var br = 0.016 * Math.sin(T * breath);
       torso.position.set(0, hy, HIPZ); torso.rotation.set(-bp, P.byaw * D, P.broll * D); torso.scale.set(1 + br, 1 + br, 1);
+      if (IK) {   /* the bend is shared: half of it tips the rump the other way, so hips and shoulders stay at their height and the back itself moves */
+        var ap = P.spp * D, ay = P.spy * D, at = P.spt * D;
+        torso.rotation.set(-bp - ap * 0.5, P.byaw * D - ay * 0.5, P.broll * D - at * 0.4); torso.scale.set(1 + br * 0.4, 1 + br * 0.4, 1);
+        loinG.rotation.set(ap * 0.5, ay * 0.5, at * 0.5); chestG.rotation.set(ap * 0.5, ay * 0.5, at * 0.5); chestG.scale.set(1 + br, 1 + br, 1);
+      }
       var fy = hy + TL * sb, fz = HIPZ + TL * cb;
       setLeg(legHL, HXH, hy, HIPZ, P.hlu, P.hlk, P.hla); setLeg(legHR, -HXH, hy, HIPZ, P.hru, P.hrk, P.hra);
       setLeg(legFL, HXF, fy, fz, P.flu, P.flk, P.fla - INJ * 9); setLeg(legFR, -HXF, fy, fz, P.fru, P.frk + INJ * 10, P.fra + INJ * 4);
@@ -2469,6 +2505,7 @@ ${S} .sw-n{font-weight:700}
       tailG.position.set(0, hy + TLY * cb - TLZ * sb, HIPZ - TLZ * cb - TLY * sb);
       if (MODEL) tailG.rotation.set(0, 0, 0); else tailG.rotation.set(-tailS.p * D, P.tyaw * D, wagA * Math.sin(wagPh) * D);
       neckG.position.set(0, hy + NKY * cb + NKZ * sb, HIPZ + NKZ * cb - NKY * sb);
+      if (IK) { chestPt(neckG.position.set(0, NKY, NKZ)); tailG.position.set(0, TLY, -TLZ).applyQuaternion(torso.quaternion).add(torso.position); }
       neckG.rotation.set(P.nk * D, P.nyaw * D, 0);
       var sn = Math.sin((P.nk + NA) * D) * LN;
       headG.position.set(neckG.position.x + sn * Math.sin(P.nyaw * D), neckG.position.y + Math.cos((P.nk + NA) * D) * LN, neckG.position.z + sn * Math.cos(P.nyaw * D));
@@ -2563,6 +2600,12 @@ ${S} .sw-n{font-weight:700}
         Pf.flk += 26 * Math.max(0, c) * en; Pf.hrk += 22 * Math.max(0, c) * en; Pf.frk += 26 * Math.max(0, -c) * en; Pf.hlk += 22 * Math.max(0, -c) * en;
       }
       if (!carrying) Pf.broll += clamp(-hdgV * (runMode ? 2.6 : 1.4), -14, 14) * (moved ? 1 : 0.3);
+      if (MODEL) {
+        /* the shoulders lead a turn and the rump swings after them; they also follow the head a little; at rest he shifts his weight */
+        var bt = clamp(hdgV * 9, -24, 24), rest = (moved || carrying || Pf.roll > 5 || Pf.roll < -5) ? 0 : asleep ? 0.2 : 1;
+        la = 110 * (bt - spn.p) - 15 * spn.v; spn.v += la * DT; spn.p += spn.v * DT;
+        Pf.spy += spn.p + 0.2 * (Pf.nyaw + Pf.hyaw) + 9 * lookY + rest * 2.2 * Math.sin(T * 0.9); Pf.spt += rest * 2 * Math.sin(T * 0.63 + 1) - 0.12 * spn.p; Pf.spp += rest * 1.3 * Math.sin(T * breath);
+      }
       speedU += (moved / Math.max(DT, 0.001) / K - speedU) * Math.min(1, DT * 10);
       /* look-at: finger if it moved lately, otherwise the camera (you) */
       var tx, ty, tz, hx = pet.fx, hz = pet.fz, hyW = head.wy, w = clamp(Pf.look, 0, 1);
