@@ -505,6 +505,9 @@ ${S} .sw-n{font-weight:700}
   var HAND_SVG = '<svg width="34" height="30" viewBox="-17 -15 34 30"><path d="M-11,6Q-15,-2 -10.5,-6Q-9,-12.5 -5,-10.5Q-3,-15 1,-11.5Q5,-14.5 7,-9.5Q11.5,-10.5 11,-4Q15.5,-1 12,4Q10,11 0,11.5Q-8,11.5 -11,6Z" fill="#FFE9D6" stroke="#D9A07E" stroke-width="1.4" stroke-linejoin="round"/>' +
     '<path d="M-5,-10V-4M1,-11V-4.5M7,-9V-3.5" stroke="#D9A07E" stroke-width="1.1" stroke-linecap="round" fill="none"/></svg>';
   var SPARK_SVG = '<svg width="12" height="12" viewBox="-6 -6 12 12"><path d="M0,-6Q1,-1 6,0Q1,1 0,6Q-1,1 -6,0Q-1,-1 0,-6Z" fill="#F6C860"/></svg>';
+  /* an open hand coming in from the right, palm up; its origin is where the paw rests */
+  var PALM_SVG = '<svg width="58" height="36" viewBox="-24 -16 74 46"><defs><linearGradient id="lelePalm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FCE3D0"/><stop offset=".55" stop-color="#F3C9AC"/><stop offset="1" stop-color="#D99F7C"/></linearGradient></defs><path d="M50,8Q38,4 30,1Q22,-3 14,1L-14,2Q-21,2.5 -21,6Q-21,9 -15,9.5Q-19,10.5 -18,13.5Q-17,16 -11,15.5Q-13,18.5 -9,20Q-5,21 0,20Q12,23 24,20Q36,20 50,26Z" fill="url(#lelePalm)" stroke="#C98F6C" stroke-width=".8" stroke-linejoin="round"/>' +
+    '<path d="M-15,9.5Q-6,9.5 0,8.5M-11,15.5Q-4,15.5 2,14" fill="none" stroke="#C98F6C" stroke-width="1" stroke-linecap="round"/><path d="M26,8Q18,-1 9,-7Q3,-10 1.5,-6.5Q1,-3 7,1Q12,6 16,12" fill="url(#lelePalm)" stroke="#C98F6C" stroke-width=".8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
   var LICK_SVG = '<svg width="40" height="34" viewBox="-20 -17 40 34"><path d="M-14,-6Q-4,-16 8,-11Q18,-6 14,5Q8,15 -5,12Q-18,8 -14,-6Z" fill="#BFE4F4" opacity=".75"/><path d="M-8,-5Q-2,-10 5,-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".9"/></svg>';
   function bowlSVG(s, water) {
     var k = '';
@@ -1491,8 +1494,10 @@ ${S} .sw-n{font-weight:700}
       POSE3.eat = { bp: -19, by: 0, flu: 0, fru: 26, frk: 88, nk: 104, hp: 42, look: 0 };
       POSE3.sniff = { bp: -20, by: 0.4, flu: 6, fru: 26, frk: 88, nk: 108, hp: 34, look: 0, earL: -4, earR: -4 };
       POSE3.dangle = mix3(POSE3.dangle, { pl: 0, frp: 1 });
-      POSE3.roll = mix3(POSE3.roll, { pl: 0, frp: 1 });
-      POSE3.paw = mix3(POSE3.sit, { fru: 62, frk: 24, hr: -8, look: 0.95 });
+      /* on his back: hind legs folded and fallen open, front paws limp over the chest, chin tucked so the upside-down face still looks at you */
+      POSE3.roll = { by: 12.5, hlu: 88, hlk: 136, hru: 80, hrk: 142, hla: 38, hra: 38, flu: 55, flk: 118, fru: 44, frk: 138, fla: 8, fra: 4, nk: 72, hp: 46, look: 0, pl: 0, frp: 1 };
+      /* shaking hands: he offers the right front, the one that never carries weight; the left one stands */
+      POSE3.paw = mix3(POSE3.sit, { fru: 98, frk: 0, broll: 3, hr: -8, look: 0.95 });
       POSE3.scratch = mix3(POSE3.sit, { hrp: 0, hru: 138, hrk: 14, hra: 30, hr: -26, hyaw: -34, nyaw: -22, nk: 20, hp: 18, broll: 9, look: 0 });
       [legFL, legFR, legHL, legHR].forEach(function (L) { L.low.position.y = -LU; });
       var sk = P.headC.clone().sub(P.head);
@@ -1508,12 +1513,11 @@ ${S} .sw-n{font-weight:700}
       [eyeL.ball, eyeR.ball, lips, collar, tag].forEach(function (o) { drop.push(o); });
       skull.children.forEach(function (o) { if (o.isMesh && o !== heldMesh && (o.material === noseMat || o.material === nostMat || o.material === mouthMat)) drop.push(o); });
       for (i = 0; i < drop.length; i++) if (drop[i].parent) drop[i].parent.remove(drop[i]);
-      /* closed eyes: a fur-coloured lid under each arc, on the model's own eyes */
-      var lidMat = std('#B96F43', 1), er = 1.08;
+      /* real eyes over the model's own: a wet glassy dome with furry lids that close over it (see EYE_FS) */
       [[eyeL, 1], [eyeR, -1]].forEach(function (e) {
         e[0].g.position.set(e[1] * Math.abs(eye.x), eye.y, eye.z); e[0].g.rotation.y = e[1] * 0.3;
-        e[0].lid = mesh(e[0].g, ballGeo, lidMat, 0, 0, 0, er, er, er); e[0].lid.visible = false;
-        e[0].arc.scale.setScalar(er / 2.4); e[0].arc.position.z = er * 0.95;
+        if (e[0].arc.parent) e[0].arc.parent.remove(e[0].arc);
+        e[0].wet = wetEye(e[0].g, e[1]);
       });
       var hk = headR / 15;
       hat1.scale.setScalar(0.6); hat1.position.set(0, 4.4, -0.4); hat1.rotation.x = -0.2;      /* sits on top of the curls */
@@ -1541,6 +1545,52 @@ ${S} .sw-n{font-weight:700}
         if (bones[b] && grpObj) grpObj.attach(bones[b]);
       });
       makeFur(model);
+    }
+    /* 樂樂's eyes, from the close-up photos: almost round, brown so dark it reads black with a warm glow low in the iris, a broad soft
+       window reflection near the top, black lid rims, a thin wet line along the lower lid and a few hairs lying over it.
+       lid.x / lid.y = height of the upper / lower lid edge (1 .. -1 of the eye's half height) */
+    var EYE_VS = 'varying vec2 vP; varying vec3 vV; varying vec3 vX; varying vec3 vY; varying vec3 vZ;\nvoid main() { vP = position.xy; vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz; vX = normalize(normalMatrix * vec3(1.0, 0.0, 0.0)); vY = normalize(normalMatrix * vec3(0.0, 1.0, 0.0)); vZ = normalize(normalMatrix * vec3(0.0, 0.0, 1.0)); gl_Position = projectionMatrix * mv; }';
+    var EYE_FS = ['uniform vec2 lid; uniform float side; varying vec2 vP; varying vec3 vV; varying vec3 vX; varying vec3 vY; varying vec3 vZ;',
+      'float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }',
+      'float hair(float x) { float i = floor(x), f = fract(x); return mix(h1(i), h1(i + 1.0), f * f * (3.0 - 2.0 * f)); }',
+      'float box(vec2 p, vec2 c, vec2 b, float s) { vec2 d = abs(p - c) - b; return (1.0 - smoothstep(-s, s, d.x)) * (1.0 - smoothstep(-s, s, d.y)); }',
+      'void main() {',
+      '  const float RE = 0.79; vec2 p = vP / RE; float r = length(p), out_ = p.x * side;',
+      '  float ex = out_ > 0.0 ? p.x : p.x / 1.14, arc = sqrt(max(0.0, 1.0 - ex * ex));',     /* a little longer towards the nose: the inner corner */
+      '  vec3 V = normalize(vV), L = normalize((viewMatrix * vec4(-0.45, 1.0, 0.75, 0.0)).xyz);',
+      '  vec2 q = p * 0.93; vec3 n = normalize(vX * q.x + vY * q.y + vZ * sqrt(max(0.04, 1.0 - dot(q, q))));',
+      /* the eyeball */
+      '  vec2 par = p - 0.22 * vec2(dot(V, vX), dot(V, vY)); float ri = length(par);',
+      '  vec3 c = mix(vec3(0.0035, 0.0022, 0.0020), vec3(0.020, 0.0082, 0.0040), smoothstep(0.34, 0.56, ri));',
+      '  float glow = smoothstep(0.15, 1.0, dot(normalize(vec3(par, 0.35)), normalize(vec3(dot(-L, vX), dot(-L, vY), 0.45))));',
+      '  c += vec3(0.062, 0.024, 0.009) * glow * smoothstep(0.30, 0.6, ri); c *= 1.0 - 0.75 * smoothstep(0.72, 0.98, r);',
+      '  vec3 R = reflect(-V, n); vec2 w = R.xy / (1.0 + max(R.z, -0.6));',
+      '  float sky = smoothstep(-0.15, 0.75, w.y) * (1.0 - 0.55 * smoothstep(0.3, 0.95, r)); c += vec3(0.024, 0.026, 0.027) * sky;',
+      '  float win = box(w, vec2(-0.20, 0.34), vec2(0.17, 0.15), 0.035); win *= 1.0 - 0.5 * box(w, vec2(-0.18, 0.34), vec2(0.010, 0.3), 0.014);',
+      '  c = mix(c, vec3(0.93, 0.96, 1.0), 0.94 * win); c += vec3(0.10, 0.095, 0.09) * box(w, vec2(0.36, 0.20), vec2(0.07, 0.13), 0.09);',
+      '  c += vec3(0.05, 0.045, 0.042) * smoothstep(0.55, 0.95, r) * smoothstep(0.1, -0.7, p.y);',
+      /* the lids */
+      '  float up = lid.x * arc, lo = lid.y * arc + 0.0, shut = 1.0 - smoothstep(0.02, 0.35, lid.x - lid.y);',
+      '  c *= mix(0.32, 1.0, smoothstep(0.0, 0.34, up - p.y));',
+      '  c += vec3(0.30, 0.22, 0.19) * smoothstep(0.075, 0.03, abs(p.y - lo - 0.075)) * smoothstep(-0.55, -0.9, lid.y) * smoothstep(1.0, 0.5, abs(ex)) * 0.5;',
+      '  float d = max(p.y - up, lo - p.y); if (abs(ex) >= 1.0) d = max(d, (abs(ex) - 1.0) + abs(p.y) * 0.5);',
+      '  float bx = p.x * (1.0 - 0.25 * p.y), st = hair(bx * 6.0 + sin(p.y * 5.0 + side) * 0.5 + 9.0) * 0.5 + hair(bx * 15.0 + sin(p.y * 7.0) * 0.6 + 40.0) * 0.3 + hair(p.y * 5.0 + bx * 3.0 + 70.0) * 0.2;',
+      '  vec3 nl = normalize(vZ + 0.62 * (vX * p.x + vY * p.y)); float lit = 0.50 + 0.50 * max(0.0, dot(nl, L));',
+      '  vec3 skin = mix(vec3(0.30, 0.095, 0.042), vec3(0.62, 0.235, 0.105), 0.15 + 0.85 * st) * lit;',
+      '  skin = mix(skin, vec3(0.17, 0.062, 0.036) * lit, 0.7 * smoothstep(0.6, 0.0, d) * (1.0 - 0.45 * shut));',
+      '  skin *= 1.0 - 0.32 * smoothstep(0.10, 0.0, abs(p.y - max(up, 0.0) * 0.5 - 0.62 * arc)) * smoothstep(0.1, 0.5, lid.x) * (1.0 - smoothstep(0.6, 0.95, lid.x)) * step(up, p.y);',   /* fold of the upper lid */
+      '  float rim = mix(0.12, 0.085, shut); skin = mix(vec3(0.010, 0.005, 0.004), skin, smoothstep(rim * 0.45, rim * 1.7, d + 0.03 * (st - 0.5)));',
+      '  float aa = 0.035; vec3 col = mix(c, skin, smoothstep(-aa, aa, d));',
+      /* hairs over the lower rim */
+      '  float hz = smoothstep(0.62, 0.9, hair(p.x * 11.0 + p.y * 2.5 + side * 3.0)); hz *= smoothstep(lo + 0.20, lo - 0.02, p.y) * step(p.y, up); col = mix(col, vec3(0.50, 0.21, 0.095) * lit, 0.75 * hz * (1.0 - shut));',
+      '  float a = 1.0 - smoothstep(1.10, 1.44, r + 0.22 * (st - 0.5)); if (a < 0.01) discard;',
+      '  gl_FragColor = vec4(col, a);',
+      '  #include <encodings_fragment>', '}'].join('\n');
+    var wetGeo = null;
+    function wetEye(parent, sd) {
+      if (!wetGeo) wetGeo = own(new THREE.SphereGeometry(1.2, 36, 18, 0, Math.PI * 2, 0, 1.42).rotateX(Math.PI / 2));
+      var m = own(new THREE.ShaderMaterial({ uniforms: { lid: { value: new THREE.Vector2(0.97, -0.97) }, side: { value: sd } }, vertexShader: EYE_VS, fragmentShader: EYE_FS, transparent: true, depthWrite: false }));
+      return mesh(parent, wetGeo, m, 0, 0, 0.5, 1, 1, 0.6);
     }
     /* soft curly coat: a few see-through layers of the same skin, each a little further out (length per vertex in uv2.x) */
     function makeFur(model) {
@@ -1640,7 +1690,7 @@ ${S} .sw-n{font-weight:700}
     for (ci = 0; ci < NCH; ci++) { cur[CH3[ci]] = BASE3[CH3[ci]]; vel[CH3[ci]] = 0; Tg[CH3[ci]] = BASE3[CH3[ci]]; O[CH3[ci]] = 0; Pf[CH3[ci]] = BASE3[CH3[ci]]; }
     
     var pet = { x: -50, y: 300, fx: 0, fz: 0, hd: Math.PI / 2 }, hdg = Math.PI / 2, hdgV = 0, hdgSnap = false, moved = 0, speedU = 0, runMode = false, turnPh = 0;
-    var mouth = 0, eyes = 0, eyeOpen = 1, wagA = 5, wagS = 5, wagPh = 0, ph = 0, blinkAt = 2.5, heldBall = false, asleep = false, tl = 0, tr = 0, breath = 2.4;
+    var mouth = 0, eyes = 0, eyeOpen = 1, wagA = 5, wagS = 5, wagPh = 0, ph = 0, blinkAt = 2.5, heldBall = false, asleep = false, tl = 0, tr = 0, tc = 0, breath = 2.4;
     var gen = null, genName = '', cleanups = [], lastB = '', since = { ball: -99, eat: -99, drink: -99, sleep: -20, zoom: -30 };
     var press = null, carrying = false, carry = { x: 0, y: 0, vx: 0, vy: 0 }, lastTap = -9, bag = [], acc = 0, accSaved = lsGet(ACC_KEY);
     if (accSaved === '0' || accSaved === '1' || accSaved === '2') acc = +accSaved; else acc = Math.random() < 0.3 ? (Math.random() < 0.5 ? 1 : 2) : 0;
@@ -1998,7 +2048,7 @@ ${S} .sw-n{font-weight:700}
     };
     Bh.eat = function* (water) {
       since[water ? 'drink' : 'eat'] = T;
-      var p = pickSpot({ bottom: true }), dir = p.x < W / 2 ? 1 : -1, off = 44 * S_;
+      var p = pickSpot({ bottom: true }), dir = p.x < W / 2 ? 1 : -1, off = (MODEL ? 62 : 44) * S_;
       var bx = clamp(p.x, B.l + off, B.r - off) + dir * off * 0.5, by = Math.min(p.y + 6, B.b);
       showBowl(bx, by, water); cleanups.push(hideBowl);
       s2f(bx, by, 0, fa);
@@ -2107,36 +2157,83 @@ ${S} .sw-n{font-weight:700}
       yield* hold(0.8, function () { setTg('sit'); eyes = 2; mouth = 1; wag(28, 20); });
     };
     Bh.roll = function* () {
-      yield* turnTo((side() > 0 ? 62 : -62) * D, 0.5);
-      yield* hold(0.35, function () { setTg('lie'); });
-      var h = 0.3;
-      yield* hold(2.1, function (t) {
-        setTg('roll'); O.hlu = 14 * Math.sin(t * 10); O.hru = 14 * Math.sin(t * 10 + 2); O.flu = 12 * Math.sin(t * 9 + 1); O.fru = 12 * Math.sin(t * 9 + 3); O.roll = 9 * Math.sin(t * 5);
-        eyes = 2; mouth = 1; tl = 0.1 * Math.sin(t * 12); wag(18, 16);
-        if (t > h) { h = t + 0.5; heart(pet.x + rand(-16, 16) * S_, pet.y - 44 * S_); }
+      var sd = side(), dirc = -sd, h = 0.9, a0;
+      yield* turnTo(sd * 50 * D, 0.7);
+      /* down on the elbows, one cheek to the floor, then he tips over the shoulder */
+      yield* hold(0.38, function () { setTg('bow'); Tg.nk = 58; Tg.hp = 8; Tg.hr = 20 * dirc; Tg.look = 0; mouth = 1; });
+      yield* hold(0.3, function () { setTg('lie'); Tg.nk = 60; Tg.hp = 10; Tg.hr = 26 * dirc; Tg.look = 0; eyes = 2; mouth = 1; });
+      a0 = cur.roll;
+      function at(r) { Tg.roll = r * dirc; force('roll', r * dirc); }
+      function ease(u) { return u * u * (3 - 2 * u); }
+      yield* hold(0.62, function (t, u) { setTg(u < 0.45 ? 'side' : 'roll'); at(a0 * dirc + (158 - a0 * dirc) * ease(u)); Tg.hyaw = 36 * sd * u; eyes = 2; mouth = 1; tr = 105 * sd * u; tl = -0.15 * u; O.earL = O.earR = 26 * Math.sin(Math.PI * u); });
+      /* wriggling: the back rubs from side to side, shoulders and rump against each other, the head swinging the other way; legs loose, a few kicks */
+      yield* hold(3, function (t, u) {
+        var e = Math.min(1, t * 3, (3 - t) * 3), w = Math.sin(t * 9.5), w2 = Math.sin(t * 9.5 - 0.9), kick = Math.pow(Math.max(0, Math.sin(t * 2.1 - 0.4)), 4);
+        setTg('roll'); at(158 + e * 15 * Math.sin(t * 4.75) + e * 5 * w); Tg.hyaw = sd * 38; tr = sd * 105 + 10 * w;
+        O.byaw = 9 * w * e; O.nyaw = -15 * w2 * e; O.hr = 9 * w2 * e; O.hp = 5 * Math.sin(t * 4.75 + 1) * e;
+        O.hlu = 9 * w * e - 26 * kick; O.hlk = -34 * kick * (0.6 + 0.4 * Math.sin(t * 19)); O.hru = -9 * w * e; O.hrk = 12 * w2 * e;
+        O.flu = 9 * w2 * e; O.flk = 14 * Math.sin(t * 9.5 + 1.2) * e; O.fru = 6 * w * e; O.frk = 6 * w2 * e; O.earL = 8 * w; O.earR = -8 * w;
+        eyes = u > 0.42 && u < 0.58 ? 0 : 2; mouth = 1; tl = -0.15 + 0.08 * Math.sin(t * 19);
+        if (t > h) { h = t + 0.7; heart(pet.x + rand(-16, 16) * S_, pet.y - 44 * S_); }
       });
-      yield* hold(0.5, function () { setTg('lie'); Tg.roll = 360; eyes = 2; });
-      force('roll', cur.roll - 360);
-      yield* hold(0.4, function () { setTg('lie'); eyes = 2; wag(20, 14); });
+      /* on over the other side and up on his elbows */
+      a0 = cur.roll * dirc;
+      yield* hold(0.55, function (t, u) { setTg(u < 0.4 ? 'roll' : 'lie'); at(a0 + (360 - a0) * ease(u)); eyes = 2; mouth = 1; O.earL = O.earR = 34 * Math.sin(Math.PI * u); });
+      force('roll', 0);
+      yield* hold(0.55, function (t) { setTg('lie'); Tg.nk = 6; Tg.hr = t > 0.15 ? 12 * sd : 0; mouth = 1; });
+      yield* hold(0.35, function () { setTg('stand'); mouth = 1; });
+      yield* Bh.shake();
     };
     Bh.lick = function* () {
-      var done = false;
-      faceCam(6);
-      yield* hold(1.3, function (t) {
-        setTg('sit'); Tg.hp = -16; Tg.nk = 22; Tg.look = 1; mouth = 1; tl = 0.3 + 0.25 * Math.sin(t * 16); tr = 16 * Math.sin(t * 16); O.hp = 3 * Math.sin(t * 16); eyes = 2; wag(28, 18);
-        if (!done && t > 0.35) { done = true; var x = clamp(head.x + rand(-6, 6), 24, W - 24), y = head.y + 30 * S_; fxEl('lele-lick', x - 20, y - 17, LICK_SVG, 1150); heart(x, y - 26); }
+      var n = -1, sd = side(), was = sitting();
+      faceCam(9);
+      /* leans in and smells you first */
+      yield* hold(was ? 0.5 : 0.75, function (t) { setTg('sit'); Tg.bp = 35; Tg.nk = 16; Tg.hp = -8; Tg.look = 1; mouth = 3; Tg.tng = 0.2; tl = -0.2; O.hp = 1.8 * Math.sin(t * 33); wag(24, 16); });
+      /* long licks, about three a second: the tongue reaches out low and sweeps up past the nose, the whole head following it */
+      yield* hold(2.05, function (t) {
+        var q = t * 2.9, i = q | 0, p = q - i, up = p < 0.22 ? 0 : p < 0.72 ? (p - 0.22) / 0.5 : 1, back = p < 0.72 ? 0 : (p - 0.72) / 0.28;
+        up = up * up * (3 - 2 * up); back = back * back * (3 - 2 * back);
+        setTg('sit'); Tg.bp = 35; Tg.nk = 17; Tg.hp = -11; Tg.look = 1; mouth = 3; Tg.jaw = 0.8; Tg.tng = 1;
+        tc = 0.3 - 1.5 * up * (1 - back); tl = 0.3 - 0.12 * up; tr = 10 * (i % 2 ? 1 : -1) * (1 - up);
+        O.hp = 9 - 22 * up * (1 - back) - 9 * back; O.nk = 3 - 7 * up * (1 - back); O.hr = (i % 2 ? 7 : -7) * (0.4 + 0.6 * up * (1 - back)); O.hyaw = (i % 2 ? 6 : -6); O.bp = 1.6 * up * (1 - back);
+        O.earL = O.earR = 9 * Math.sin(p * 6.283); eyes = 2; wag(28, 18);
+        if (i !== n && p > 0.5) { n = i; if (i % 2 === 0) { var x = clamp(head.x + (i % 4 ? -1 : 1) * sd * 40 * S_, 24, W - 24), y = Math.max(24, head.y + rand(-8, 12) * S_); fxEl('lele-lick', x - 20, y - 17, LICK_SVG, 1150); heart(x, y - 24); } }
       });
+      /* then his own nose, once, and a pleased face */
+      yield* hold(0.5, function (t, u) { setTg('sit'); Tg.look = 0.9; mouth = 3; Tg.jaw = 0.4; Tg.tng = 1; tc = -1.2 * Math.sin(Math.PI * u); tr = 45 * Math.cos(Math.PI * u); tl = 0.1; eyes = 2; wag(18, 12); });
+      yield* hold(0.9, function (t) { setTg('sit'); Tg.hr = 13 * sd; mouth = 1; tl = 0.1 * Math.sin(t * 13); wag(20, 14); });
     };
     Bh.wag = function* () {
       heartUp();
       yield* hold(1.5, function (t) { setTg('stand'); O.byaw = 10 * Math.sin(t * 22); O.broll = 5 * Math.sin(t * 22 + 1); O.hyaw = -9 * Math.sin(t * 22 - 0.3); O.hr = 6 * Math.sin(t * 11); Tg.jaw = 0.85; O.earL = O.earR = 10 + 8 * Math.sin(t * 22); eyes = 2; mouth = 1; tl = 0.12 * Math.sin(t * 15); wag(46, 26); });
     };
+    /* where the pad of his right front paw is on screen */
+    function pawXY() { v3.copy(IK.FR.d[2]); IK.FR.g[2].localToWorld(v3); return f2s(v3.x, v3.y, v3.z, { x: 0, y: 0 }); }
     Bh.paw = function* () {
-      faceCam(rand(8, 22));
-      yield* hold(0.35, function () { setTg('sit'); wag(16, 12); });
-      var h = false;
-      yield* hold(1.6, function (t) { setTg('paw'); if (MODEL) { O.fru = 9 * Math.sin(t * 9); O.frk = 8 * Math.sin(t * 9 + 1); } else { O.flu = 8 * Math.sin(t * 9); O.flk = 16 * Math.sin(t * 9 + 1); } eyes = 2; mouth = 1; wag(22, 16); if (!h && t > 0.4) { h = true; heartUp(); } });
-      yield* hold(0.3, function () { setTg('sit'); });
+      if (!MODEL) { faceCam(15); yield* hold(1.6, function (t) { setTg('paw'); O.flu = 8 * Math.sin(t * 9); eyes = 2; mouth = 1; wag(22, 16); }); return; }
+      var hand = null, came = 0, lift = 0;
+      cleanups.push(function () { if (hand && hand.parentNode) hand.parentNode.removeChild(hand); });
+      pet.hd = 38 * D;   /* turned so that the right front is on your side */
+      function palm() {
+        if (!hand) hand = fxEl('lele-palm', 0, 0, PALM_SVG, 600000);
+        var q = pawXY(), k = 1 - came; hand.style.left = f(q.x - 17 + 70 * k * k) + 'px'; hand.style.top = f(q.y - 8 + 46 * k * k) + 'px'; hand.style.opacity = f(clamp(came * 2.2, 0, 1), 3);
+      }
+      yield* hold(0.5, function (t) { setTg('sit'); Tg.look = 0.95; mouth = 1; wag(16, 12); });
+      /* a hand comes in; he looks down at it, then lifts the paw and lays it in */
+      yield* hold(0.75, function (t, u) { setTg('sit'); var e = clamp((t - 0.25) / 0.5, 0, 1); lift = e * e * (3 - 2 * e); Tg.fru = 2 + 98 * lift; Tg.broll = 3 * lift; Tg.look = 0.5; Tg.hp = 3; Tg.hyaw = 8; mouth = 1; came = Math.min(1, u * 1.05); palm(); wag(16, 12); });
+      came = 1;
+      yield* hold(0.3, function () { setTg('paw'); Tg.look = 0.6; mouth = 1; palm(); });
+      heartUp();
+      /* three gentle shakes, shoulder and head giving a little with them */
+      yield* hold(1.5, function (t) {
+        var e = Math.min(1, t * 5, (1.5 - t) * 5), w = Math.sin(t * 12.6) * e; setTg('paw'); O.fru = 10 * w; O.broll = 1.3 * w; O.bp = 0.9 * w; O.hp = -2.6 * Math.sin(t * 12.6 - 0.7) * e; O.nk = -1.2 * w; O.earL = O.earR = 6 * Math.sin(t * 12.6 - 1.2) * e;
+        eyes = 2; mouth = 1; tl = 0.1 * w; palm(); wag(24, 16);
+      });
+      heartUp();
+      yield* hold(0.6, function (t) { setTg('paw'); Tg.hr = -14; mouth = 1; tl = 0.1 * Math.sin(t * 13); palm(); wag(20, 14); });
+      yield* hold(0.4, function (t, u) { setTg('sit'); Tg.fru = 98 * (1 - u); mouth = 1; came = 1 - u; palm(); });
+      if (hand.parentNode) hand.parentNode.removeChild(hand);
+      yield* hold(0.5, function (t) { setTg('sit'); mouth = 1; tl = 0.1 * Math.sin(t * 13); wag(16, 12); });
     };
     Bh.bark = function* () {
       var sit = sitting(), nm = sit ? 'sit' : 'stand';
@@ -2229,14 +2326,20 @@ ${S} .sw-n{font-weight:700}
       jawG.rotation.x = clamp(P.jaw, 0, 1.15) * (MODEL ? 0.26 : 0.6);
       var tg = clamp(P.tng, 0, 1.2);
       tongueG.visible = !MODEL && tg > 0.04;
-      if (MODEL) { var ts = clamp(0.62 + 0.42 * tg + tl, 0.5, 1.4); tongueB.scale.set(0.94 + 0.06 * tg, ts, 0.8 + 0.2 * ts); tongueB.rotation.set(0.1 * tl, 0.4 * tr * D, tr * D * 0.8); }
+      if (MODEL) { var ts = clamp(0.62 + 0.42 * tg + tl, 0.5, 1.4); tongueB.scale.set(0.94 + 0.06 * tg, ts, 0.8 + 0.2 * ts); tongueB.rotation.set(0.1 * tl + tc, 0.4 * tr * D, tr * D * 0.8); }
       if (tongueG.visible) { tongueG.rotation.set(tg * 0.95 - clamp(P.jaw, 0, 1) * 0.35, tr * D, 0); var tk0 = tongueG.userData.k || 1; tongueG.scale.set(tk0, tk0, tk0 * Math.max(0.1, (0.3 + 0.7 * tg) * (1 + tl))); }
       lips.visible = P.jaw < 0.3;
       /* eyes */
+      if (eyeL.wet) {
+        /* open, closed (the upper lid comes down over the eye), or a happy squint with both lids half way */
+        var lu = eyes === 0 ? 0.9 : eyes === 1 ? -0.42 : 0.68, ll = eyes === 0 ? -0.97 : eyes === 1 ? -0.44 : -0.48, lq = 1 - Math.exp(-DT * (eyes === 2 ? 13 : 32)), lv = eyeL.wet.material.uniforms.lid.value;
+        lv.x += (lu - lv.x) * lq; lv.y += (ll - lv.y) * lq; eyeR.wet.material.uniforms.lid.value.copy(lv);
+      } else {
       var want = eyes === 0 ? 1 : 0; eyeOpen += (want - eyeOpen) * Math.min(1, DT * 30);
       var open = eyeOpen > 0.3, rz = eyes === 2 ? 0 : Math.PI;
-      eyeL.ball.visible = eyeR.ball.visible = open; eyeL.arc.visible = eyeR.arc.visible = !open; if (eyeL.lid) eyeL.lid.visible = eyeR.lid.visible = !open;
+      eyeL.ball.visible = eyeR.ball.visible = open; eyeL.arc.visible = eyeR.arc.visible = !open;
       if (open) { eyeL.ball.scale.set(2.75, 2.75 * eyeOpen, 2.75); eyeR.ball.scale.set(2.75, 2.75 * eyeOpen, 2.75); } else { eyeL.arc.rotation.z = rz; eyeR.arc.rotation.z = rz; eyeL.arc.position.y = eyeR.arc.position.y = eyes === 2 ? -0.9 : 0.7; }
+      }
       /* shadow */
       var low = clamp(P.by / 14, 0, 1), k = clamp(1 - P.lift / 70, 0.3, 1);
       shadow.scale.set((MODEL ? 27 + 6 * low : 40 + 10 * low) * k, (MODEL ? 46 : 56 + 12 * low) * k, 1); shadow.material.opacity = 0.62 * k;
@@ -2263,12 +2366,12 @@ ${S} .sw-n{font-weight:700}
     function step() {
       var i, k;
       for (k in BASE3) { Tg[k] = BASE3[k]; O[k] = 0; }
-      mouth = 0; wagA = 5; wagS = 5; tl = 0; tr = 0; breath = 2.4; moved = 0; hdgSnap = false; lookMode = 0; runMode = false; gaitOn = false;
+      mouth = 0; wagA = 5; wagS = 5; tl = 0; tr = 0; tc = 0; breath = 2.4; moved = 0; hdgSnap = false; lookMode = 0; runMode = false; gaitOn = false;
       if (T > blinkAt + 0.13) blinkAt = T + rand(2, 5);
       eyes = T > blinkAt ? 1 : 0;
       if (studio) {
         setTg(studio.pose || 'stand'); if (studio.over) for (k in studio.over) Tg[k] = studio.over[k];
-        eyes = studio.eyes || 0; mouth = studio.mouth || 0; wagA = 0;
+        eyes = studio.eyes || 0; mouth = studio.mouth || 0; wagA = 0; tc = studio.tc || 0; tl = studio.tl || 0; tr = studio.tr || 0;
         if (studio.hd !== undefined) { pet.hd = studio.hd * D; hdgSnap = true; }
       } else if (carrying) {
         s2f(carry.x, carry.y + 92 * S_, 0, fa);
