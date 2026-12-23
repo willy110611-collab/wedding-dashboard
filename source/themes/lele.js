@@ -1615,7 +1615,7 @@ ${S} .sw-n{font-weight:700}
     }
     /* her tail, from the street photo and the video: one short stub, a fifth of the back long, set high on the rump, tipped up and back, with a
        round fluffy end. It is grown out of the same skin (same coat, same curls) on a bone of its own, so it can wag */
-    var stubG = null, STUB = 6.6;
+    var stubG = null, STUB = 6.6, tlS = { x: 0, xv: 0, z: 0, zv: 0, a: 0, k: 0 };   /* x: tipped forward / up, z: to the side, a: how strongly he is wagging */
     function shortTail(model, tb) {
       var skin = null; model.traverse(function (o) { if (o.isSkinnedMesh && !skin) skin = o; });
       var g = skin.geometry, sk = skin.skeleton, t = sk.bones.indexOf(tb), n = g.attributes.position.count, v = new THREE.Vector3(), i, k;
@@ -2273,6 +2273,7 @@ ${S} .sw-n{font-weight:700}
         t += DT; var u = Math.min(1, t / dur), e = u * u * (3 - 2 * u), p = Math.sin(Math.PI * u);
         pet.hd = a0 + d0 * e; hdgSnap = true; setTg('stand'); Tg.look = 0; mouth = 1;
         O.hyaw = 40 * dirc * Math.sin(Math.PI * Math.sqrt(u)); O.nyaw = 14 * dirc * p; O.hr = 9 * dirc * p; O.bp = 8 * p; O.broll = -6 * dirc * p; O.spy = 20 * dirc * Math.sin(TAU2 * u); O.earL = O.earR = 58 * p;
+        tlS.k = u < 0.45 ? -42 : -42 + 66 * Math.min(1, (u - 0.45) / 0.45);   /* the tail trails straight back, then flips up */
         yield;
       }
       pet.hd = to;
@@ -2658,7 +2659,7 @@ ${S} .sw-n{font-weight:700}
       if (MODEL) tailG.rotation.set(0, 0, 0); else tailG.rotation.set(-tailS.p * D, P.tyaw * D, wagA * Math.sin(wagPh) * D);
       neckG.position.set(0, hy + NKY * cb + NKZ * sb, HIPZ + NKZ * cb - NKY * sb);
       if (IK) { chestPt(neckG.position.set(0, NKY, NKZ)); tailG.position.set(0, TLY, -TLZ).applyQuaternion(torso.quaternion).add(torso.position);
-        if (stubG) { tailG.quaternion.copy(torso.quaternion); var wg = Math.sin(wagPh); stubG.rotation.set(clamp((20 - tailS.p) * 0.3, -14, 14) * D, 0, (clamp(wagA, 0, 32) * 1.15 * wg + 0.4 * clamp(P.tyaw, -30, 30)) * D); } }
+        if (stubG) { tailG.quaternion.copy(torso.quaternion); stubG.rotation.set(tlS.x * D, 0, tlS.z * D); } }
       neckG.rotation.set(P.nk * D, P.nyaw * D, 0);
       var sn = Math.sin((P.nk + NA) * D) * LN;
       headG.position.set(neckG.position.x + sn * Math.sin(P.nyaw * D), neckG.position.y + Math.cos((P.nk + NA) * D) * LN, neckG.position.z + sn * Math.cos(P.nyaw * D));
@@ -2795,6 +2796,18 @@ ${S} .sw-n{font-weight:700}
       la = 200 * (Pf.esw + clamp(-speedU * 0.22, -34, 0) - ear.s) - 10 * ear.sv; ear.sv += la * DT; ear.s += ear.sv * DT;
       la = 170 * (Pf.tail + clamp(speedU * 0.2, 0, 34) + clamp(head.vy * 0.3, -20, 20) - tailS.p) - 9 * tailS.v; tailS.v += la * DT; tailS.p += tailS.v * DT;
       wagPh += wagS * DT;
+      if (stubG) {
+        /* the tail, read frame by frame from the video (frames 50-75 and 255-301). Running she does not wag: the stub stands up and bobs once a stride (3.95 a second,
+           the pace of the paws), highest just before the front paw leaves (q .87), tipped back over the rump half a stride later, with only a small sway to the side.
+           Setting off it first points straight back, then flips up within 0.2 s. Wagging is for when she stands or sits; then the rump goes along a little. */
+        var tq = ph / (Math.PI * 2), run_ = clamp(RG, 0, 1) * clamp(GA, 0, 1), go_ = clamp(GA, 0, 1) * (1 - run_);
+        tlS.a += ((MODEL && !studio ? clamp(wagA, 0, 32) : 0) * (1 - run_) * (1 - 0.5 * go_) - tlS.a) * (1 - Math.exp(-DT * 7));
+        var tx_ = 10 * run_ + (4 + 26 * Math.cos(Math.PI * 2 * (tq - 0.936))) * run_ + 6 * go_ * Math.cos(Math.PI * 2 * (tq - 0.86)) + (1 - run_) * clamp((20 - Pf.tail) * 0.3 - 0.12 * clamp(head.vy, -60, 60), -16, 14) + tlS.k,
+          tz_ = tlS.a * 1.1 * Math.sin(wagPh) + 6 * run_ * Math.cos(Math.PI * 2 * (tq - 0.3)) + 0.4 * clamp(Pf.tyaw, -30, 30) + clamp(hdgV * 5, -22, 22), tn = Math.ceil(DT / 0.009), th_ = DT / tn;
+        for (i = 0; i < tn; i++) { tlS.xv += (2200 * (tx_ - tlS.x) - 62 * tlS.xv) * th_; tlS.x += tlS.xv * th_; tlS.zv += (1500 * (tz_ - tlS.z) - 44 * tlS.zv) * th_; tlS.z += tlS.zv * th_; }
+        tlS.k *= Math.exp(-DT * 9);
+        if (!moved && !asleep) { Pf.spy -= 0.13 * tlS.a * Math.sin(wagPh - 0.5); Pf.byaw += 0.05 * tlS.a * Math.sin(wagPh - 0.5); }
+      }
       looseStep(); applyRig(); afterRig();
     }
 
@@ -2920,6 +2933,8 @@ ${S} .sw-n{font-weight:700}
         add(new THREE.Vector3().setFromMatrixPosition(skull.matrixWorld), 11); add(torso.localToWorld(new THREE.Vector3(0, 1, -5)), 9); if (stubG) add(stubG.localToWorld(new THREE.Vector3(0, 3.4, -3)), 3);
         Object.keys(IK).forEach(function (n) { if (IK[n].g) add(IK[n].g[2].localToWorld(IK[n].d[2].clone()), 2.5); }); return [x0, x1, y0, y1];
       },
+      /* dev: tail: degrees up from straight back (in the room), to the side, stride phase */
+      tailA: function () { var v = new THREE.Vector3(0, Math.cos(42 * D), -Math.sin(42 * D)).applyQuaternion(stubG.getWorldQuaternion(new THREE.Quaternion())), b = -(v.x * Math.sin(hdg) + v.z * Math.cos(hdg)), s = v.x * Math.cos(hdg) - v.z * Math.sin(hdg); return [Math.atan2(v.y, b) / D, Math.asin(clamp(s, -1, 1)) / D, ph / 6.2832 % 1]; },
       fore: function () { var L = IK.FR; return [Math.round(L.bk), Math.round(L.sw), Math.round(L.lo * 100)]; },
       joints: function () {
         var o = {}, q = new THREE.Quaternion(), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], R = 180 / Math.PI;
