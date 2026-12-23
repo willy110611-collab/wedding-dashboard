@@ -1544,6 +1544,7 @@ ${S} .sw-n{font-weight:700}
         var path = BONE_GROUP[b].split('.'), grpObj = path.length > 1 ? legs[path[0]][path[1]] : { torso: torso, tailG: tailG, neckG: neckG, skull: skull, earL: earL, earR: earR, jawG: jawG, tongueB: tongueB }[path[0]];
         if (bones[b] && grpObj) grpObj.attach(bones[b]);
       });
+      wetMuzzle(model, P);
       makeFur(model);
     }
     /* 樂樂's eyes, from the close-up photos: almost round, brown so dark it reads black with a warm glow low in the iris, a broad soft
@@ -1592,6 +1593,157 @@ ${S} .sw-n{font-weight:700}
       var m = own(new THREE.ShaderMaterial({ uniforms: { lid: { value: new THREE.Vector2(0.97, -0.97) }, side: { value: sd } }, vertexShader: EYE_VS, fragmentShader: EYE_FS, transparent: true, depthWrite: false }));
       return mesh(parent, wetGeo, m, 0, 0, 0.5, 1, 1, 0.6);
     }
+    /* his nose and mouth, from the close-up photos: a broad liver-pink nose with comma nostrils under rolled wings, darker towards the lip and
+       split by one dark line; lips and beard stained dark; a wide tongue with a round tip, a groove down the middle and a wet shine.
+       All of it is built in the model's rest space and hung on the skull, the jaw and the tongue bone. */
+    function wetMuzzle(model, P) {
+      var skin = null; model.traverse(function (o) { if (o.isSkinnedMesh && !skin) skin = o; });
+      if (!skin) return;
+      var geo = skin.geometry, pos = geo.attributes.position, ji = geo.attributes.skinIndex, jw = geo.attributes.skinWeight, ix = geo.index, names = skin.skeleton.bones.map(function (b) { return b.name; });
+      var R = RNG(808), tB = names.indexOf('tongue'), jB = names.indexOf('jaw'), hB = names.indexOf('head'), c0 = new THREE.Color(), c1 = new THREE.Color(), i, j, k;
+      function wt(v, b) { var s = 0; for (var q = 0; q < 4; q++) if (ji.getComponent ? ji.getComponent(v, q) === b : [ji.getX(v), ji.getY(v), ji.getZ(v), ji.getW(v)][q] === b) s += [jw.getX(v), jw.getY(v), jw.getZ(v), jw.getW(v)][q]; return s; }
+      function ss(a, b, x) { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+      function gau(x, y, cx, cy, rx, ry, rot) { var c = Math.cos(rot || 0), s = Math.sin(rot || 0), dx = x - cx, dy = y - cy, a = (dx * c + dy * s) / rx, b = (dy * c - dx * s) / ry; return Math.exp(-(a * a + b * b)); }
+      function build(vs, cs, id, uv) {
+        var g = own(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(vs, 3));
+        if (cs) g.setAttribute('color', new THREE.Float32BufferAttribute(cs, 3)); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        g.setIndex(id); g.computeVertexNormals(); return g;
+      }
+      /* front of the muzzle as a height field, read from the model's own triangles */
+      function field(bone, x0, x1, y0, y1, nx, ny) {
+        var h = new Float32Array((nx + 1) * (ny + 1)).fill(-1), X = [0, 0, 0], Y = [0, 0, 0], Z = [0, 0, 0], v, q;
+        for (var t = 0; t < ix.count; t += 3) {
+          var ok = 0; for (q = 0; q < 3; q++) { v = ix.getX(t + q); X[q] = pos.getX(v); Y[q] = pos.getY(v); Z[q] = pos.getZ(v); }
+          if (Math.max(Z[0], Z[1], Z[2]) < 22 || Math.max(Y[0], Y[1], Y[2]) < y0 || Math.min(Y[0], Y[1], Y[2]) > y1 || Math.min(X[0], X[1], X[2]) > x1 || Math.max(X[0], X[1], X[2]) < x0) continue;
+          for (q = 0; q < 3; q++) if (wt(ix.getX(t + q), bone) > 0.5) ok++;
+          var den = (Y[1] - Y[2]) * (X[0] - X[2]) + (X[2] - X[1]) * (Y[0] - Y[2]); if (ok < 2 || Math.abs(den) < 1e-7) continue;
+          var a0 = Math.max(0, Math.ceil((Math.min(X[0], X[1], X[2]) - x0) / (x1 - x0) * nx)), a1 = Math.min(nx, Math.floor((Math.max(X[0], X[1], X[2]) - x0) / (x1 - x0) * nx));
+          var b0 = Math.max(0, Math.ceil((Math.min(Y[0], Y[1], Y[2]) - y0) / (y1 - y0) * ny)), b1 = Math.min(ny, Math.floor((Math.max(Y[0], Y[1], Y[2]) - y0) / (y1 - y0) * ny));
+          for (var b = b0; b <= b1; b++) for (var a = a0; a <= a1; a++) {
+            var x = x0 + (x1 - x0) * a / nx, y = y0 + (y1 - y0) * b / ny, l = ((Y[1] - Y[2]) * (x - X[2]) + (X[2] - X[1]) * (y - Y[2])) / den, m = ((Y[2] - Y[0]) * (x - X[2]) + (X[0] - X[2]) * (y - Y[2])) / den;
+            if (l > -1e-4 && m > -1e-4 && l + m < 1.0001) { var z = l * Z[0] + m * Z[1] + (1 - l - m) * Z[2], w = b * (nx + 1) + a; if (z > h[w]) h[w] = z; }
+          }
+        }
+        return { h: h, nx: nx, ny: ny, at: function (x, y) { var a = clamp(Math.round((x - x0) / (x1 - x0) * nx), 0, nx), b = clamp(Math.round((y - y0) / (y1 - y0) * ny), 0, ny); return h[b * (nx + 1) + a]; } };
+      }
+      /* a see-through layer of painted hairs lying on that surface */
+      function patch(parent, o, F, x0, x1, y0, y1, paint) {
+        var cv = doc.createElement('canvas'), cw = cv.width = 512, ch = cv.height = Math.round(512 * (y1 - y0) / (x1 - x0)), g = cv.getContext('2d'), s = cw / (x1 - x0), vs = [], uv = [], id = [], n = F.nx + 1;
+        paint(g, function (x) { return (x - x0) * s; }, function (y) { return (y1 - y) * s; }, s);
+        for (var b = 0; b <= F.ny; b++) for (var a = 0; a <= F.nx; a++) { vs.push(x0 + (x1 - x0) * a / F.nx - o.x, y0 + (y1 - y0) * b / F.ny - o.y, F.h[b * n + a] + 0.1 - o.z); uv.push(a / F.nx, b / F.ny); }
+        for (b = 0; b < F.ny; b++) for (a = 0; a < F.nx; a++) {
+          var q = [b * n + a, b * n + a + 1, b * n + n + a, b * n + n + a + 1], zz = q.map(function (e) { return F.h[e]; });
+          if (Math.min.apply(null, zz) < 24 || (parent === skull && Math.min.apply(null, zz) < 26.6 && Math.abs(x0 + (x1 - x0) * a / F.nx) < 2.2) || Math.max.apply(null, zz) - Math.min.apply(null, zz) > 1.3) continue;
+          id.push(q[0], q[1], q[3], q[0], q[3], q[2]);
+        }
+        var tx = own(new THREE.CanvasTexture(cv)); tx.encoding = THREE.sRGBEncoding; tx.anisotropy = 4;
+        return mesh(parent, build(vs, null, id, uv), own(new THREE.MeshStandardMaterial({ map: tx, transparent: true, depthWrite: false, roughness: 0.75, metalness: 0 })));
+      }
+      function stroke(g, x, y, ang, len, w, col, bend) {
+        g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x, y);
+        for (var q = 1; q <= 7; q++) { ang += bend * (0.5 + 0.8 * Math.sin(q * 1.3)); x += Math.cos(ang) * len / 7; y += Math.sin(ang) * len / 7; g.lineTo(x, y); }
+        g.stroke();
+      }
+      function stain(a, l) { return 'rgba(' + Math.round(58 + 44 * l) + ',' + Math.round(27 + 25 * l) + ',' + Math.round(17 + 14 * l) + ',' + a + ')'; }
+
+      /* the model's own small tongue shrinks away inside the new one */
+      for (i = 0; i < pos.count; i++) { var w0 = wt(i, tB); if (w0 > 0.02) { k = 1 - 0.92 * w0; pos.setXYZ(i, pos.getX(i) * k, 25.3 + (pos.getY(i) - 25.3) * k, 25.2 + (pos.getZ(i) - 25.2) * k); } }
+      /* and its painted nose sinks behind the real one */
+      for (i = 0; i < pos.count; i++) if (pos.getZ(i) > 28 && pos.getY(i) > 26.9) pos.setZ(i, pos.getZ(i) - 1.1 * Math.min(1, 1.5 * gau(pos.getX(i), pos.getY(i), 0, 28.3, 1.0, 0.85, 0)));
+      pos.needsUpdate = true;
+      /* the coat round the mouth is stained dark: strongest along the lip line and at the corners, fading into the beard (read by the fur shader) */
+      var st = new Float32Array(pos.count);
+      for (i = 0; i < pos.count; i++) {
+        var sx = Math.abs(pos.getX(i)), sy = pos.getY(i) - (25.55 - 0.05 * sx), sz = pos.getZ(i), n0 = 0.5 + 0.5 * Math.sin(sx * 7 + pos.getX(i) * 2 + 4 * Math.sin(sy * 3));
+        if (sz > 22 && sx < 5.2 && sy > -3.4 && sy < 2.2) st[i] = 0.8 * ss(4.4, 2.0, sx) * ss(22, 24.5, sz) * (sy > 0 ? ss(0.7 + 0.4 * n0 + 1.0 * ss(1.3, 0.4, sx), -0.1, sy) : ss(-1.5 - 1.2 * n0, -0.1, sy)) * (0.78 + 0.22 * n0);
+        if (wt(i, tB) > 0.02 || (sx < 2.6 && sz > 22 && sz < 26.7 && Math.abs(pos.getY(i) - 25.5) < 0.9) || (sx < 1.75 && sz > 22 && pos.getY(i) > 23.7 && wt(i, jB) > 0.4)) st[i] = 1.6;   /* the back of the mouth is dark */
+      }
+      geo.setAttribute('aStain', new THREE.BufferAttribute(st, 1));
+
+      /* ---- nose ---- */
+      var NX = 0, NY = 28.05, vs = [], cs = [], id = [], nr = 40, na = 96;
+      for (i = 0; i <= nr; i++) for (j = 0; j < na; j++) {
+        var th = j / na * Math.PI * 2, rr = Math.pow(i / nr, 0.9), c = Math.cos(th), s = Math.sin(th);
+        c = Math.sign(c) * Math.pow(Math.abs(c), 0.86); s = Math.sign(s) * Math.pow(Math.abs(s), 0.86);
+        var x = 1.46 * c * (s < 0 ? 1 - 0.40 * Math.pow(-s, 1.6) : 1 - 0.14 * s * s) * rr, y = (s > 0 ? 0.86 : 1.2) * s * rr, ax = Math.abs(x);
+        var z = 28.72 - 0.34 * Math.max(0, y) + 1.42 * Math.pow(Math.max(0, 1 - Math.pow(rr, 2.35)), 0.6) - 0.10 * y * y * (y > 0 ? 1.7 : 1);
+        var hole = gau(ax, y, 0.60, -0.24, 0.27, 0.30, 0.5), slit = 0; for (k = 0; k < 6; k++) slit = Math.max(slit, gau(ax, y, 0.74 + 0.115 * k, -0.40 - 0.035 * k + 0.012 * k * k, 0.13, 0.115 - 0.008 * k, 0) * (1 - 0.06 * k));
+        var wing = gau(ax, y, 1.02, 0.02, 0.36, 0.36, 0), seam = Math.exp(-Math.pow(x / 0.05, 2)) * ss(0.05, -0.45, y), dip = Math.exp(-Math.pow(x / 0.2, 2)) * ss(0.9, 0.2, y) * 0.05;
+        var peb = Math.sin(x * 31 + 3 * Math.sin(y * 13)) * Math.sin(y * 29 + 3 * Math.sin(x * 15)) * (1 - rr * 0.5);
+        z += 0.17 * wing - 0.62 * hole - 0.2 * slit - 0.1 * seam - dip + 0.011 * peb;
+        vs.push(x + NX - P.headC.x, y + NY - P.headC.y, z - P.headC.z);
+        c0.copy(lin('#AE7466')).lerp(c1.copy(lin('#5E3A33')), ss(0.05, -0.95, y) * 0.85).lerp(c1.copy(lin('#5A3029')), ss(0.8, 1, rr) * 0.9).lerp(c1.copy(lin('#C08878')), 0.6 * wing);
+        c0.multiplyScalar(1 + 0.05 * peb).lerp(c1.copy(lin('#1C0B09')), clamp(1.25 * hole + 0.8 * slit + 0.8 * seam, 0, 0.96));
+        cs.push(c0.r, c0.g, c0.b);
+        if (i < nr) { var p0 = i * na + j, p1 = i * na + (j + 1) % na; id.push(p0, p0 + na, p1 + na, p0, p1 + na, p1); }
+      }
+      mesh(skull, build(vs, cs, id), std('#FFFFFF', 0.36, { vertexColors: true }));
+
+      /* ---- stained lips: upper lip and lower lip ---- */
+      var Ux = 4.6, Fu = field(hB, -Ux, Ux, 24.9, 29.4, 60, 34), Fj = field(jB, -Ux, Ux, 22.6, 25.7, 60, 26);
+      patch(skull, P.headC, Fu, -Ux, Ux, 24.9, 29.4, function (g, X, Y, s) {
+        g.lineCap = 'round'; var q, x, y;
+        /* bare dark skin between the nose and the lip */
+        var gr = g.createRadialGradient(X(0), Y(26.75), 0, X(0), Y(26.75), 1.5 * s); gr.addColorStop(0, 'rgba(62,36,30,.88)'); gr.addColorStop(0.55, 'rgba(66,36,28,.6)'); gr.addColorStop(1, 'rgba(70,36,24,0)'); g.fillStyle = gr; g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+        for (q = 0; q < 620; q++) {
+          x = (R() + R() + R() - 1.5) * 2.7; var e = 25.75 + 0.05 * x * x * 0.4, up = R() * R() * 1.7 * (1 - Math.abs(x) / 5); y = e + up;
+          stroke(g, X(x), Y(y), Math.PI / 2 - Math.sign(x) * (0.35 + 0.5 * R()) * Math.min(1, Math.abs(x)), (0.3 + 0.45 * R()) * s, (0.03 + 0.03 * R()) * s, stain((0.6 * (1 - up / 1.9) * (1 - Math.pow(Math.abs(x) / 4.2, 3))).toFixed(3), R()), (R() - 0.5) * 0.35);
+        }
+        g.strokeStyle = 'rgba(24,10,8,.92)'; g.lineWidth = 0.085 * s; g.beginPath(); g.moveTo(X(0), Y(27.2)); g.lineTo(X(0), Y(26.2)); g.stroke();
+      });
+      patch(jawG, P.jaw, Fj, -Ux, Ux, 22.6, 25.7, function (g, X, Y, s) {
+        g.lineCap = 'round'; var q, x, y;
+        for (q = 0; q < 620; q++) {
+          x = (R() + R() + R() - 1.5) * 2.7; var dn = R() * R() * 2.1; y = 25.6 - 0.1 * Math.abs(x) - dn;
+          stroke(g, X(x), Y(y), Math.PI / 2 - Math.sign(x) * (0.2 + 0.6 * R()), (0.35 + 0.5 * R()) * s, (0.03 + 0.035 * R()) * s, stain((0.72 * (1 - dn / 2.3) * (1 - Math.pow(Math.abs(x) / 4.2, 3))).toFixed(3), R()), (R() - 0.5) * 0.5);
+        }
+      });
+
+      /* ---- loose dark curls round the mouth ---- */
+      /* each lock is a handful of fine wavy hairs that run together towards the tip and lie close to the coat */
+      function locks(parent, o, F, n, x0, x1, yf, len, out) {
+        var v = [], cc = [], d = [], N = 12;
+        for (var q = 0; q < n; q++) {
+          var sd = q % 2 ? 1 : -1, bx = sd * (x0 + (x1 - x0) * (q + R()) / n), by = yf(Math.abs(bx)), z0 = F.at(bx, by); if (z0 < 0) continue;
+          var a = -Math.PI / 2 + sd * out * (0.3 + 0.9 * R()), L = len * (0.6 + 0.7 * R()), bd = sd * (R() - 0.62) * 0.26, ph0 = R() * 6, am = 0.18 + 0.2 * R(), dark = R(), ns = 7 + (R() * 5 | 0);
+          for (var h = 0; h < ns; h++) {
+            var ox = (R() - 0.5) * 0.42, oy = (R() - 0.5) * 0.26, x = bx + ox, y = by + oy, z = z0 + 0.08 + 0.12 * R(), l = L * (0.75 + 0.35 * R()), wd = 0.016 + 0.012 * R(), aa = a - ox * 0.75, sh = clamp(dark + 0.5 * (R() - 0.5), 0, 1), b0 = v.length / 3;
+            for (var e = 0; e <= N; e++) {
+              var f = e / N, wv = aa + bd * e + am * Math.sin(e * 0.95 + ph0), px = -Math.sin(wv), py = Math.cos(wv), hw = wd * (1 - 0.75 * f * f);
+              c0.copy(lin('#3E1C11')).lerp(c1.copy(lin('#C07A48')), sh * (0.4 + 0.6 * f));
+              v.push(x + px * hw - o.x, y + py * hw - o.y, z - o.z, x - px * hw - o.x, y - py * hw - o.y, z - o.z); cc.push(c0.r, c0.g, c0.b, c0.r, c0.g, c0.b);
+              if (e < N) d.push(b0 + e * 2, b0 + e * 2 + 1, b0 + e * 2 + 2, b0 + e * 2 + 1, b0 + e * 2 + 3, b0 + e * 2 + 2);
+              x += Math.cos(wv) * l / N; y += Math.sin(wv) * l / N;
+              var zs = F.at(x, y); z += zs > 0 && Math.abs(zs - z) < 1 ? (zs + 0.14 - z) * 0.35 : -0.03;
+            }
+          }
+        }
+        mesh(parent, build(v, cc, d), std('#FFFFFF', 0.55, { vertexColors: true, side: THREE.DoubleSide }));
+      }
+      var dens = W < 600 ? 0.6 : 1;
+      locks(jawG, P.jaw, Fj, Math.round(64 * dens), 1.2, 3.6, function (x) { return 25.35 - 0.12 * x - 1.1 * R(); }, 1.15, 0.55);
+      locks(skull, P.headC, Fu, Math.round(42 * dens), 0.5, 3.1, function (x) { return 26.15 + 0.5 * R() - 0.05 * x; }, 0.65, 0.6);
+
+      /* ---- tongue ---- */
+      var path = new THREE.CatmullRomCurve3([[25.7, 24.0], [25.85, 26.0], [25.7, 27.5], [24.95, 28.3], [24.0, 28.55], [23.0, 28.5], [22.2, 28.75]].map(function (q) { return new THREE.Vector3(0, q[0], q[1]); }));
+      var nl = 44, nc = 40, pt = new THREE.Vector3(), tn = new THREE.Vector3(); vs = []; cs = []; id = [];
+      for (i = 0; i <= nl; i++) {
+        var t = 1 - Math.pow(1 - i / nl, 1.35); path.getPoint(t, pt); path.getTangent(t, tn);
+        var end = Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (t - 0.64) / 0.36), 2.2))), hwT = (1.26 + 0.52 * ss(0.4, 0.74, t)) * end, thk = 0.30 * Math.pow(end, 0.7);
+        for (j = 0; j <= nc; j++) {
+          var an = j / nc * Math.PI * 2, u = Math.cos(an), f = Math.sin(an), top = f > 0 ? 1 : 0;
+          var gv = Math.exp(-Math.pow(u / 0.09, 2)) * ss(1.02, 0.7, t), cup = 0.16 * u * u * end;
+          var bump = 0.010 * (Math.sin(u * 17 + 2 * Math.sin(t * 41)) * Math.sin(t * 67 + 2 * Math.sin(u * 13)) + 0.8 * Math.sin(u * 9 + 1.3) * Math.sin(t * 29 + u * u * 3));
+          var hh = thk * Math.sign(f) * Math.pow(Math.abs(f), 0.75) + cup + top * (bump - 0.16 * gv);
+          vs.push(u * hwT - P.tongue.x, pt.y + (-tn.z * -1) * hh * 1 - P.tongue.y, pt.z - tn.y * hh - P.tongue.z);
+          c0.copy(lin('#E2788C')).lerp(c1.copy(lin('#B04660')), ss(0.62, 0.3, t) * 0.8).lerp(c1.copy(lin('#EE95A2')), ss(0.55, 1, Math.abs(u)) * 0.6 * top).lerp(c1.copy(lin('#8E3048')), 0.7 * gv * top).multiplyScalar((1 + 5 * bump) * (top ? 1 : 0.8));
+          c0.lerp(c1.copy(lin('#2A0D10')), ss(0.4, 0.18, t) * 0.9);
+          cs.push(c0.r, c0.g, c0.b);
+          if (i < nl && j < nc) { var a2 = i * (nc + 1) + j; id.push(a2, a2 + 1, a2 + nc + 2, a2, a2 + nc + 2, a2 + nc + 1); }
+        }
+      }
+      mesh(tongueB, build(vs, cs, id), std('#FFFFFF', 0.27, { vertexColors: true, side: THREE.DoubleSide }));
+    }
     /* soft curly coat: a few see-through layers of the same skin, each a little further out (length per vertex in uv2.x) */
     function makeFur(model) {
       var skin = null; model.traverse(function (o) { if (o.isSkinnedMesh) skin = o; });
@@ -1612,10 +1764,10 @@ ${S} .sw-n{font-weight:700}
       function coat(mat, h) {
         mat.onBeforeCompile = function (sh) {
           sh.uniforms.uTuft = { value: tuft }; sh.uniforms.uH = { value: h }; sh.uniforms.uRimC = { value: rimCol };
-          sh.vertexShader = 'uniform float uH;\nattribute vec2 uv2;\nvarying float vFur;\nvarying vec2 vTuft;\n' + sh.vertexShader
-            .replace('#include <begin_vertex>', '#include <begin_vertex>\n vFur = uv2.x; vTuft = uv; transformed += objectNormal * (uv2.x * 0.95 * uH);');
-          sh.fragmentShader = 'uniform float uH;\nuniform sampler2D uTuft;\nuniform vec3 uRimC;\nvarying float vFur;\nvarying vec2 vTuft;\n' + sh.fragmentShader
-            .replace('#include <map_fragment>', '#include <map_fragment>\n float lh = texture2D(uTuft, vTuft * 7.0 + 0.012 * uH * vec2(sin(uH * 5.0), cos(uH * 5.0))).r;\n if (uH > 0.0) { if (vFur < 0.06 || lh < uH * 0.93) discard; }\n diffuseColor.rgb *= mix(1.0, 0.7 + 0.5 * max(uH, lh * 0.55), clamp(vFur * 1.6, 0.0, 1.0));')
+          sh.vertexShader = 'uniform float uH;\nattribute vec2 uv2;\nattribute float aStain;\nvarying float vStain;\nvarying float vFur;\nvarying vec2 vTuft;\n' + sh.vertexShader
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\n vStain = aStain; vFur = uv2.x; vTuft = uv; transformed += objectNormal * (uv2.x * 0.95 * uH);');
+          sh.fragmentShader = 'uniform float uH;\nuniform sampler2D uTuft;\nuniform vec3 uRimC;\nvarying float vStain;\nvarying float vFur;\nvarying vec2 vTuft;\n' + sh.fragmentShader
+            .replace('#include <map_fragment>', '#include <map_fragment>\n float lh = texture2D(uTuft, vTuft * 7.0 + 0.012 * uH * vec2(sin(uH * 5.0), cos(uH * 5.0))).r;\n if (uH > 0.0) { if (vFur < 0.06 || lh < uH * 0.93) discard; }\n diffuseColor.rgb *= mix(1.0, 0.7 + 0.5 * max(uH, lh * 0.55), clamp(vFur * 1.6, 0.0, 1.0));\n diffuseColor.rgb *= mix(vec3(1.0), vec3(0.33, 0.21, 0.17) * (0.7 + 0.9 * lh), clamp(vStain * (0.75 + 0.5 * lh), 0.0, 1.0));\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.018, 0.018), smoothstep(0.95, 1.25, vStain));')
             .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n float leleRim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.4);\n totalEmissiveRadiance += 0.3 * leleRim * uRimC * diffuseColor.rgb;');
         };
         mat.customProgramCacheKey = function () { return 'lele-coat'; };
