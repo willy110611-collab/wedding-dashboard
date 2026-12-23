@@ -1655,7 +1655,7 @@ ${S} .sw-n{font-weight:700}
       var st = new Float32Array(pos.count);
       for (i = 0; i < pos.count; i++) {
         var sx = Math.abs(pos.getX(i)), sy = pos.getY(i) - (25.55 - 0.05 * sx), sz = pos.getZ(i), n0 = 0.5 + 0.5 * Math.sin(sx * 7 + pos.getX(i) * 2 + 4 * Math.sin(sy * 3));
-        if (sz > 22 && sx < 5.2 && sy > -3.4 && sy < 2.2) st[i] = 0.8 * ss(4.4, 2.0, sx) * ss(22, 24.5, sz) * (sy > 0 ? ss(0.7 + 0.4 * n0 + 1.0 * ss(1.3, 0.4, sx), -0.1, sy) : ss(-1.5 - 1.2 * n0, -0.1, sy)) * (0.78 + 0.22 * n0);
+        if (sz > 22 && sx < 5.2 && sy > -3.4 && sy < 2.2) st[i] = 0.42 * ss(3.6, 1.0, sx) * ss(22, 24.5, sz) * (sy > 0 ? ss(0.7 + 0.4 * n0 + 1.0 * ss(1.3, 0.4, sx), -0.1, sy) : ss(-1.5 - 1.2 * n0, -0.1, sy)) * (0.78 + 0.22 * n0);
         if (wt(i, tB) > 0.02 || (sx < 2.6 && sz > 22 && sz < 26.7 && Math.abs(pos.getY(i) - 25.5) < 0.9) || (sx < 1.75 && sz > 22 && pos.getY(i) > 23.7 && wt(i, jB) > 0.4)) st[i] = 1.6;   /* the back of the mouth is dark */
       }
       geo.setAttribute('aStain', new THREE.BufferAttribute(st, 1));
@@ -1684,10 +1684,10 @@ ${S} .sw-n{font-weight:700}
       patch(skull, P.headC, Fu, -Ux, Ux, 24.9, 29.4, function (g, X, Y, s) {
         g.lineCap = 'round'; var q, x, y;
         /* bare dark skin between the nose and the lip */
-        var gr = g.createRadialGradient(X(0), Y(26.75), 0, X(0), Y(26.75), 1.5 * s); gr.addColorStop(0, 'rgba(62,36,30,.88)'); gr.addColorStop(0.55, 'rgba(66,36,28,.6)'); gr.addColorStop(1, 'rgba(70,36,24,0)'); g.fillStyle = gr; g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+        var gr = g.createRadialGradient(X(0), Y(26.75), 0, X(0), Y(26.75), 1.15 * s); gr.addColorStop(0, 'rgba(84,48,38,.7)'); gr.addColorStop(0.55, 'rgba(96,52,38,.35)'); gr.addColorStop(1, 'rgba(70,36,24,0)'); g.fillStyle = gr; g.fillRect(0, 0, g.canvas.width, g.canvas.height);
         for (q = 0; q < 620; q++) {
           x = (R() + R() + R() - 1.5) * 2.7; var e = 25.75 + 0.05 * x * x * 0.4, up = R() * R() * 1.7 * (1 - Math.abs(x) / 5); y = e + up;
-          stroke(g, X(x), Y(y), Math.PI / 2 - Math.sign(x) * (0.35 + 0.5 * R()) * Math.min(1, Math.abs(x)), (0.3 + 0.45 * R()) * s, (0.03 + 0.03 * R()) * s, stain((0.6 * (1 - up / 1.9) * (1 - Math.pow(Math.abs(x) / 4.2, 3))).toFixed(3), R()), (R() - 0.5) * 0.35);
+          stroke(g, X(x), Y(y), Math.PI / 2 - Math.sign(x) * (0.35 + 0.5 * R()) * Math.min(1, Math.abs(x)), (0.3 + 0.45 * R()) * s, (0.03 + 0.03 * R()) * s, stain((0.2 * (1 - up / 1.9) * (1 - Math.pow(Math.abs(x) / 4.2, 3))).toFixed(3), R()), (R() - 0.5) * 0.35);
         }
         g.strokeStyle = 'rgba(24,10,8,.92)'; g.lineWidth = 0.085 * s; g.beginPath(); g.moveTo(X(0), Y(27.2)); g.lineTo(X(0), Y(26.2)); g.stroke();
       });
@@ -1695,7 +1695,7 @@ ${S} .sw-n{font-weight:700}
         g.lineCap = 'round'; var q, x, y;
         for (q = 0; q < 620; q++) {
           x = (R() + R() + R() - 1.5) * 2.7; var dn = R() * R() * 2.1; y = 25.6 - 0.1 * Math.abs(x) - dn;
-          stroke(g, X(x), Y(y), Math.PI / 2 - Math.sign(x) * (0.2 + 0.6 * R()), (0.35 + 0.5 * R()) * s, (0.03 + 0.035 * R()) * s, stain((0.72 * (1 - dn / 2.3) * (1 - Math.pow(Math.abs(x) / 4.2, 3))).toFixed(3), R()), (R() - 0.5) * 0.5);
+          stroke(g, X(x), Y(y), Math.PI / 2 - Math.sign(x) * (0.2 + 0.6 * R()), (0.35 + 0.5 * R()) * s, (0.03 + 0.035 * R()) * s, stain((0.25 * (1 - dn / 2.3) * (1 - Math.pow(Math.abs(x) / 4.2, 3))).toFixed(3), R()), (R() - 0.5) * 0.5);
         }
       });
 
@@ -1710,7 +1710,7 @@ ${S} .sw-n{font-weight:700}
             var ox = (R() - 0.5) * 0.42, oy = (R() - 0.5) * 0.26, x = bx + ox, y = by + oy, z = z0 + 0.08 + 0.12 * R(), l = L * (0.75 + 0.35 * R()), wd = 0.016 + 0.012 * R(), aa = a - ox * 0.75, sh = clamp(dark + 0.5 * (R() - 0.5), 0, 1), b0 = v.length / 3;
             for (var e = 0; e <= N; e++) {
               var f = e / N, wv = aa + bd * e + am * Math.sin(e * 0.95 + ph0), px = -Math.sin(wv), py = Math.cos(wv), hw = wd * (1 - 0.75 * f * f);
-              c0.copy(lin('#3E1C11')).lerp(c1.copy(lin('#C07A48')), sh * (0.4 + 0.6 * f));
+              c0.copy(lin('#A8583A')).lerp(c1.copy(lin('#E09672')), sh * (0.4 + 0.6 * f));
               v.push(x + px * hw - o.x, y + py * hw - o.y, z - o.z, x - px * hw - o.x, y - py * hw - o.y, z - o.z); cc.push(c0.r, c0.g, c0.b, c0.r, c0.g, c0.b);
               if (e < N) d.push(b0 + e * 2, b0 + e * 2 + 1, b0 + e * 2 + 2, b0 + e * 2 + 1, b0 + e * 2 + 3, b0 + e * 2 + 2);
               x += Math.cos(wv) * l / N; y += Math.sin(wv) * l / N;
@@ -1721,8 +1721,7 @@ ${S} .sw-n{font-weight:700}
         mesh(parent, build(v, cc, d), std('#FFFFFF', 0.55, { vertexColors: true, side: THREE.DoubleSide }));
       }
       var dens = W < 600 ? 0.6 : 1;
-      locks(jawG, P.jaw, Fj, Math.round(64 * dens), 1.2, 3.6, function (x) { return 25.35 - 0.12 * x - 1.1 * R(); }, 1.15, 0.55);
-      locks(skull, P.headC, Fu, Math.round(42 * dens), 0.5, 3.1, function (x) { return 26.15 + 0.5 * R() - 0.05 * x; }, 0.65, 0.6);
+      locks(jawG, P.jaw, Fj, Math.round(44 * dens), 1.2, 3.6, function (x) { return 25.35 - 0.12 * x - 1.1 * R(); }, 1.15, 0.55);
 
       /* ---- tongue ---- */
       var path = new THREE.CatmullRomCurve3([[25.7, 24.0], [25.85, 26.0], [25.7, 27.5], [24.95, 28.3], [24.0, 28.55], [23.0, 28.5], [22.2, 28.75]].map(function (q) { return new THREE.Vector3(0, q[0], q[1]); }));
@@ -1767,7 +1766,7 @@ ${S} .sw-n{font-weight:700}
           sh.vertexShader = 'uniform float uH;\nattribute vec2 uv2;\nattribute float aStain;\nvarying float vStain;\nvarying float vFur;\nvarying vec2 vTuft;\n' + sh.vertexShader
             .replace('#include <begin_vertex>', '#include <begin_vertex>\n vStain = aStain; vFur = uv2.x; vTuft = uv; transformed += objectNormal * (uv2.x * 0.95 * uH);');
           sh.fragmentShader = 'uniform float uH;\nuniform sampler2D uTuft;\nuniform vec3 uRimC;\nvarying float vStain;\nvarying float vFur;\nvarying vec2 vTuft;\n' + sh.fragmentShader
-            .replace('#include <map_fragment>', '#include <map_fragment>\n float lh = texture2D(uTuft, vTuft * 7.0 + 0.012 * uH * vec2(sin(uH * 5.0), cos(uH * 5.0))).r;\n if (uH > 0.0) { if (vFur < 0.06 || lh < uH * 0.93) discard; }\n diffuseColor.rgb *= mix(1.0, 0.7 + 0.5 * max(uH, lh * 0.55), clamp(vFur * 1.6, 0.0, 1.0));\n diffuseColor.rgb *= mix(vec3(1.0), vec3(0.33, 0.21, 0.17) * (0.7 + 0.9 * lh), clamp(vStain * (0.75 + 0.5 * lh), 0.0, 1.0));\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.018, 0.018), smoothstep(0.95, 1.25, vStain));')
+            .replace('#include <map_fragment>', '#include <map_fragment>\n float lh = texture2D(uTuft, vTuft * 7.0 + 0.012 * uH * vec2(sin(uH * 5.0), cos(uH * 5.0))).r;\n if (uH > 0.0) { if (vFur < 0.06 || lh < uH * 0.93) discard; }\n diffuseColor.rgb *= mix(1.0, 0.7 + 0.5 * max(uH, lh * 0.55), clamp(vFur * 1.6, 0.0, 1.0));\n diffuseColor.rgb *= mix(vec3(1.0), vec3(0.46, 0.33, 0.27) * (0.7 + 0.9 * lh), clamp(vStain * (0.75 + 0.5 * lh), 0.0, 1.0));\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.018, 0.018), smoothstep(0.95, 1.25, vStain));')
             .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n float leleRim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.4);\n totalEmissiveRadiance += 0.3 * leleRim * uRimC * diffuseColor.rgb;');
         };
         mat.customProgramCacheKey = function () { return 'lele-coat'; };
