@@ -1615,7 +1615,8 @@ ${S} .sw-n{font-weight:700}
     }
     /* her tail, from the street photo and the video: one short stub, a fifth of the back long, set high on the rump, tipped up and back, with a
        round fluffy end. It is grown out of the same skin (same coat, same curls) on a bone of its own, so it can wag */
-    var stubG = null, STUB = 6.6, tlS = { x: 0, xv: 0, z: 0, zv: 0, a: 0, k: 0 };   /* x: tipped forward / up, z: to the side, a: how strongly he is wagging */
+    var ONE_ = new THREE.Vector3(1, 1, 1), tngMesh = null, tngIn = 0, tIn = 0;   /* 1: the tongue lies in the mouth behind the lower teeth */
+    var stubG = null, STUB = 6.6, tlS = { x: 0, xv: 0, z: 0, zv: 0, a: 0, k: 0, w: 0, h: 0, e: 55, r: 0 }, tlV = new THREE.Vector3(), tlQ = new THREE.Quaternion();   /* x: tipped forward / up, z: to the side, a: how strongly he is wagging */
     function shortTail(model, tb) {
       var skin = null; model.traverse(function (o) { if (o.isSkinnedMesh && !skin) skin = o; });
       var g = skin.geometry, sk = skin.skeleton, t = sk.bones.indexOf(tb), n = g.attributes.position.count, v = new THREE.Vector3(), i, k;
@@ -1836,12 +1837,56 @@ ${S} .sw-n{font-weight:700}
       var dens = W < 600 ? 0.6 : 1;
       locks(jawG, P.jaw, Fj, Math.round(44 * dens), 1.2, 3.6, function (x) { return 25.35 - 0.12 * x - 1.1 * R(); }, 1.15, 0.55);
 
+      /* ---- lower teeth and lip, from the first second of the video: two white canines standing beside the tongue, six small front teeth between them,
+         a black wet lip round the front. The upper teeth stay under the beard, as in the video. ---- */
+      function tooth(x, y, z, h, w, d, out, back, tip) {
+        var v = [], cc = [], q = [], nr = 9, na = 10, e, a;
+        for (e = 0; e <= nr; e++) {
+          var f = e / nr, sw = tip ? Math.pow(1 - f, 0.62) * (1 + 0.25 * f) : Math.sqrt(Math.max(0, 1 - Math.pow(f, 5))), cx = x + out * f * f, cz = z - back * f * f;
+          c0.copy(lin('#C9A98C')).lerp(c1.copy(lin(tip ? '#FFFBF0' : '#F1E8D6')), ss(0, 0.35, f));
+          for (a = 0; a <= na; a++) { var g0 = a / na * Math.PI * 2; v.push(cx + Math.cos(g0) * w * sw - P.jaw.x, y + h * f - P.jaw.y, cz + Math.sin(g0) * d * sw - P.jaw.z); cc.push(c0.r, c0.g, c0.b); if (e < nr && a < na) { var o0 = e * (na + 1) + a; q.push(o0, o0 + na + 1, o0 + 1, o0 + 1, o0 + na + 1, o0 + na + 2); } }
+        }
+        mesh(jawG, build(v, cc, q), toothMat);
+      }
+      /* the model's mouth is sealed by a skin stretched from lip to lip: take that (and its own little tongue) out, and put a real hollow behind it */
+      var keep = [];
+      for (i = 0; i < ix.count; i += 3) {
+        var tv = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)], wj = tv.map(function (v) { return wt(v, jB) + wt(v, tB); }), inM = tv.every(function (v) { return pos.getZ(v) > 22.5 && Math.abs(pos.getX(v)) < 2.85 && pos.getY(v) < 26.35; });
+        if (inM && (Math.max.apply(null, wj) - Math.min.apply(null, wj) > 0.3 || (wj[0] + wj[1] + wj[2] > 0.4 && wj[0] + wj[1] + wj[2] < 2.6) || tv.some(function (v) { return wt(v, tB) > 0.4; }))) continue;
+        keep.push(tv[0], tv[1], tv[2]);
+      }
+      geo.setIndex(keep); ix = geo.index;
+      var hol = own(new THREE.SphereGeometry(1, 28, 20)), hp_ = hol.attributes.position, sq = function (e) { return Math.sign(e) * Math.pow(Math.abs(e), 0.5); };   /* a rounded box, so that it reaches into the corners of the mouth */
+      for (i = 0; i < hp_.count; i++) hp_.setXYZ(i, sq(hp_.getX(i)), sq(hp_.getY(i)), sq(hp_.getZ(i)));
+      hol.computeVertexNormals();
+      mesh(skull, hol, std('#3A1418', 0.6, { side: THREE.BackSide }), -P.headC.x, 25.6 - P.headC.y, 22.9 - P.headC.z, 2.85, 1.6, 2.9);
+      [-1, 1].forEach(function (sd) { mesh(skull, ballGeo, std('#3A1418', 0.7), sd * 2.75 - P.headC.x, 25.45 - P.headC.y, 24.5 - P.headC.z, 0.5, 0.9, 1.25); });   /* inside of the cheeks */
+      var toothMat = std('#FFFFFF', 0.22, { vertexColors: true, side: THREE.DoubleSide });
+      [-1, 1].forEach(function (sd) { tooth(sd * 1.5, 25.05, 26.3, 1.08, 0.21, 0.22, sd * 0.13, 0.12, true); });
+      [-0.98, -0.6, -0.2, 0.2, 0.6, 0.98].forEach(function (x, q) { tooth(x, 25.1, 26.36 - 0.1 * x * x, 0.46 + 0.05 * (q % 3 === 1 ? 1 : 0), 0.17, 0.11, 0, 0, false); });
+      /* the lip: a wet dark band, thick in front and running out into the beard at both ends; under it the chin, where the model has a hole */
+      function band(parent, o, hw, yf, zf, ty, tz, col) {
+        var lv = [], li = [], ln = 36, lm = 9, x, a;
+        for (var i = 0; i <= ln; i++) for (var j = 0; j <= lm; j++) {
+          x = -1 + 2 * i / ln; a = j / lm * Math.PI * 2; var th = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x), 3)), 0.6);
+          lv.push(hw * x - o.x, yf(x) + ty * th * Math.sin(a) - o.y, zf(x) + tz * th * Math.cos(a) - o.z);
+          if (i < ln && j < lm) { var l0 = i * (lm + 1) + j; li.push(l0, l0 + 1, l0 + lm + 1, l0 + 1, l0 + lm + 2, l0 + lm + 1); }
+        }
+        mesh(parent, build(lv, null, li), std(col, 0.42, { side: THREE.DoubleSide }));
+      }
+      band(jawG, P.jaw, 2.35, function (x) { return 25.02 + 0.2 * x * x; }, function (x) { return 26.5 - 0.85 * x * x; }, 0.27, 0.2, '#3B2E33');
+      band(skull, P.headC, 2.9, function (x) { return 25.9 - 0.45 * x * x; }, function (x) { return 26.7 - 1.1 * x * x; }, 0.38, 0.32, '#2C1A19');
+      mesh(jawG, ballGeo, std('#A5603F', 0.95), -P.jaw.x, 24.15 - P.jaw.y, 25.3 - P.jaw.z, 2.2, 1.0, 1.0);
+      var Fc = { at: function (x, y) { var a = 1 - Math.pow(x / 2.2, 2) - Math.pow((y - 24.15) / 1.0, 2); return a > 0 ? 25.3 + 1.0 * Math.sqrt(a) : 25.6; } };
+      locks(jawG, P.jaw, Fc, Math.round(40 * dens), 0.02, 1.7, function () { return 24.95 - 0.5 * R(); }, 1.0, 0.5);
+
       /* ---- tongue ---- */
-      var path = new THREE.CatmullRomCurve3([[25.7, 24.0], [25.85, 26.0], [25.7, 27.5], [24.95, 28.3], [24.0, 28.55], [23.0, 28.5], [22.2, 28.75]].map(function (q) { return new THREE.Vector3(0, q[0], q[1]); }));
+      function tongueShape(pts, inn) {
+      var path = new THREE.CatmullRomCurve3(pts.map(function (q) { return new THREE.Vector3(0, q[0], q[1]); }));
       var nl = 44, nc = 40, pt = new THREE.Vector3(), tn = new THREE.Vector3(); vs = []; cs = []; id = [];
       for (i = 0; i <= nl; i++) {
         var t = 1 - Math.pow(1 - i / nl, 1.35); path.getPoint(t, pt); path.getTangent(t, tn);
-        var end = Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (t - 0.64) / 0.36), 2.2))), hwT = (1.26 + 0.52 * ss(0.4, 0.74, t)) * end, thk = 0.30 * Math.pow(end, 0.7);
+        var end = Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (t - 0.64) / 0.36), 2.2))), hwT = (inn ? 1.38 + 0.06 * ss(0.3, 0.7, t) : 1.26 + 0.52 * ss(0.4, 0.74, t)) * end, thk = 0.30 * Math.pow(end, 0.7);
         for (j = 0; j <= nc; j++) {
           var an = j / nc * Math.PI * 2, u = Math.cos(an), f = Math.sin(an), top = f > 0 ? 1 : 0;
           var gv = Math.exp(-Math.pow(u / 0.09, 2)) * ss(1.02, 0.7, t), cup = 0.16 * u * u * end;
@@ -1854,7 +1899,11 @@ ${S} .sw-n{font-weight:700}
           if (i < nl && j < nc) { var a2 = i * (nc + 1) + j; id.push(a2, a2 + 1, a2 + nc + 2, a2, a2 + nc + 2, a2 + nc + 1); }
         }
       }
-      mesh(tongueB, build(vs, cs, id), std('#FFFFFF', 0.27, { vertexColors: true, side: THREE.DoubleSide }));
+      return build(vs, cs, id);
+      }
+      var tOut = tongueShape([[25.7, 24.0], [25.85, 26.0], [25.7, 27.5], [24.95, 28.3], [24.0, 28.55], [23.0, 28.5], [22.2, 28.75]]), tInn = tongueShape([[26.4, 22.6], [26.6, 23.6], [26.6, 24.4], [26.4, 25.1], [26.0, 25.6], [25.68, 25.9], [25.66, 26.12]], true);
+      tOut.morphAttributes.position = [tInn.attributes.position]; tOut.morphAttributes.normal = [tInn.attributes.normal];
+      tngMesh = mesh(tongueB, tOut, std('#FFFFFF', 0.27, { vertexColors: true, side: THREE.DoubleSide, morphTargets: true, morphNormals: true })); tngMesh.updateMorphTargets(); tngMesh.frustumCulled = false;
     }
     /* soft curly coat: a few see-through layers of the same skin, each a little further out (length per vertex in uv2.x) */
     function makeFur(model) {
@@ -2013,7 +2062,8 @@ ${S} .sw-n{font-weight:700}
     var head = { x: 0, y: 0, wy: 40, pwy: 40, vy: 0 }, ear = { l: 0, lv: 0, r: 0, rv: 0, s: 0, sv: 0 }, tailS = { p: 20, v: 0 };
     var studio = null, spn = { p: 0, v: 0 };
     if (gltf) useModel(gltf);
-    function setTg(name) { var p = POSE3[name], k; for (k in BASE3) Tg[k] = BASE3[k]; if (p) for (k in p) Tg[k] = p[k]; }
+    var HEADDOWN = { sniff: 55, nose: 55, eat: 52, pounce: 42 };   /* tail held this high (degrees up from straight back, in the room) while he works with his nose down */
+    function setTg(name) { var p = POSE3[name], k; if (HEADDOWN[name]) tlS.w = HEADDOWN[name]; for (k in BASE3) Tg[k] = BASE3[k]; if (p) for (k in p) Tg[k] = p[k]; }
     function wag(a, s) { wagA = a; wagS = s; }
     function force(k, v) { cur[k] = v; vel[k] = 0; }
     function place(sx, sy) { s2f(sx, sy, 0, fa); pet.fx = fa.x; pet.fz = fa.z; pet.x = sx; pet.y = sy; }
@@ -2247,7 +2297,7 @@ ${S} .sw-n{font-weight:700}
       yield* Bh.pant();
     };
     /* the first second of the video: chin up, mouth wide open, quick shallow breaths (about 3.5 a second) while the head drifts slowly */
-    function smile(t, e) { mouth = 1; Tg.jaw = 0.62 + 0.36 * e; Tg.hp = -3 - 7 * e; O.jaw = 0.09 * e * Math.sin(t * 22); O.hp = 0.7 * e * Math.sin(t * 22 + 0.8) + 1.8 * e * Math.sin(t * 3.4); O.hyaw = 3.2 * e * Math.sin(t * 2.6); O.byaw = 1.2 * e * Math.sin(t * 2.6 - 0.5); tl = 0.1 * Math.sin(t * 22 + 1.4); breath = 22; }
+    function smile(t, e) { mouth = 1; tIn = 1; Tg.jaw = 0.62 + 0.36 * e; Tg.hp = -3 - 7 * e; O.jaw = 0.09 * e * Math.sin(t * 22); O.hp = 0.7 * e * Math.sin(t * 22 + 0.8) + 1.8 * e * Math.sin(t * 3.4); O.hyaw = 3.2 * e * Math.sin(t * 2.6); O.byaw = 1.2 * e * Math.sin(t * 2.6 - 0.5); tl = 0.1 * Math.sin(t * 22 + 1.4); breath = 22; }
     Bh.sit = function* () {
       var tilt = Math.random() < 0.5 ? -16 : 16, dur = rand(3.6, 5.6), gl = Math.random() < 0.5 ? -1 : 1;
       faceCam(rand(12, 36));
@@ -2668,7 +2718,8 @@ ${S} .sw-n{font-weight:700}
       jawG.rotation.x = clamp(P.jaw, 0, 1.15) * (MODEL ? 0.26 : 0.6);
       var tg = clamp(P.tng, 0, 1.2);
       tongueG.visible = !MODEL && tg > 0.04;
-      if (MODEL) { var ts = clamp(0.62 + 0.42 * tg + tl, 0.5, 1.4); tongueB.scale.set(0.94 + 0.06 * tg, ts, 0.8 + 0.2 * ts); tongueB.rotation.set(0.1 * tl + tc, 0.4 * tr * D, tr * D * 0.8); }
+      if (MODEL) { ONE_.set(1, 1, 1); var ts = clamp(0.62 + 0.42 * tg + tl, 0.5, 1.4); tongueB.scale.set(0.94 + 0.06 * tg, ts, 0.8 + 0.2 * ts); tongueB.rotation.set(0.1 * tl + tc, 0.4 * tr * D, tr * D * 0.8);
+        if (tngMesh) { tngMesh.morphTargetInfluences[0] = tngIn; tongueB.scale.lerp(ONE_, tngIn); tongueB.rotation.x *= 1 - tngIn; tongueB.rotation.z *= 1 - tngIn; } }
       if (tongueG.visible) { tongueG.rotation.set(tg * 0.95 - clamp(P.jaw, 0, 1) * 0.35, tr * D, 0); var tk0 = tongueG.userData.k || 1; tongueG.scale.set(tk0, tk0, tk0 * Math.max(0.1, (0.3 + 0.7 * tg) * (1 + tl))); }
       lips.visible = P.jaw < 0.3;
       /* eyes */
@@ -2708,12 +2759,12 @@ ${S} .sw-n{font-weight:700}
     function step() {
       var i, k;
       for (k in BASE3) { Tg[k] = BASE3[k]; O[k] = 0; }
-      mouth = 0; wagA = 5; wagS = 5; tl = 0; tr = 0; tc = 0; breath = 2.4; moved = 0; hdgSnap = false; piv = null; lookMode = 0; runMode = false; gaitOn = false;
+      tIn = 0; mouth = 0; wagA = 5; wagS = 5; tl = 0; tr = 0; tc = 0; breath = 2.4; moved = 0; hdgSnap = false; piv = null; lookMode = 0; runMode = false; gaitOn = false;
       if (T > blinkAt + 0.13) blinkAt = T + rand(2, 5);
       eyes = T > blinkAt ? 1 : 0;
       if (studio) {
         setTg(studio.pose || 'stand'); if (studio.over) for (k in studio.over) Tg[k] = studio.over[k];
-        eyes = studio.eyes || 0; mouth = studio.mouth || 0; wagA = 0; tc = studio.tc || 0; tl = studio.tl || 0; tr = studio.tr || 0;
+        eyes = studio.eyes || 0; mouth = studio.mouth || 0; wagA = 0; tc = studio.tc || 0; tl = studio.tl || 0; tr = studio.tr || 0; tIn = studio.tin || 0; if (mouth === 2) tIn = 1; tngIn = tIn;
         if (studio.hd !== undefined) { pet.hd = studio.hd * D; hdgSnap = true; }
       } else if (carrying) {
         s2f(carry.x, carry.y + 92 * S_, 0, fa);
@@ -2730,7 +2781,7 @@ ${S} .sw-n{font-weight:700}
         var r = gen.next();
         if (r.done) { runCleanups(); gen = null; }
       }
-      if (mouth === 1) { Tg.jaw = Math.max(Tg.jaw, 0.55); Tg.tng = 1; } else if (mouth === 2) { Tg.jaw = 1.1; Tg.tng = 0.4; }
+      if (mouth === 1) { Tg.jaw = Math.max(Tg.jaw, 0.55); Tg.tng = 1; } else if (mouth === 2) { Tg.jaw = 1.1; Tg.tng = 0.4; tIn = 1; }
       else if (MODEL && !asleep && eyes !== 1 && mouth !== 3) { Tg.tng = Math.max(Tg.tng, 0.55); tl = tl || 0.06 * Math.sin(T * 2.3); }   /* 樂樂 nearly always has the tip of his tongue out */
       ballStep(); bowlStep();
       /* springs: a touch of overshoot so poses settle with weight */
@@ -2795,14 +2846,19 @@ ${S} .sw-n{font-weight:700}
       }
       la = 200 * (Pf.esw + clamp(-speedU * 0.22, -34, 0) - ear.s) - 10 * ear.sv; ear.sv += la * DT; ear.s += ear.sv * DT;
       la = 170 * (Pf.tail + clamp(speedU * 0.2, 0, 34) + clamp(head.vy * 0.3, -20, 20) - tailS.p) - 9 * tailS.v; tailS.v += la * DT; tailS.p += tailS.v * DT;
-      wagPh += wagS * DT;
+      wagPh += wagS * DT; tngIn += (tIn - tngIn) * (1 - Math.exp(-DT * 9));
       if (stubG) {
         /* the tail, read frame by frame from the video (frames 50-75 and 255-301). Running she does not wag: the stub stands up and bobs once a stride (3.95 a second,
            the pace of the paws), highest just before the front paw leaves (q .87), tipped back over the rump half a stride later, with only a small sway to the side.
            Setting off it first points straight back, then flips up within 0.2 s. Wagging is for when she stands or sits; then the rump goes along a little. */
-        var tq = ph / (Math.PI * 2), run_ = clamp(RG, 0, 1) * clamp(GA, 0, 1), go_ = clamp(GA, 0, 1) * (1 - run_);
-        tlS.a += ((MODEL && !studio ? clamp(wagA, 0, 32) : 0) * (1 - run_) * (1 - 0.5 * go_) - tlS.a) * (1 - Math.exp(-DT * 7));
-        var tx_ = 10 * run_ + (4 + 26 * Math.cos(Math.PI * 2 * (tq - 0.936))) * run_ + 6 * go_ * Math.cos(Math.PI * 2 * (tq - 0.86)) + (1 - run_) * clamp((20 - Pf.tail) * 0.3 - 0.12 * clamp(head.vy, -60, 60), -16, 14) + tlS.k,
+        /* Braking she holds it straight back, about 40 up (frames 136-142); nose down over the ball it stands still at about 55, drifting slowly between 45 and 70
+           and dipping when she lunges, never wagging (frames 145-164); with the ball in her mouth it stays up and bobs with the steps (166-300). */
+        tlS.h += ((tlS.w ? 1 : 0) - tlS.h) * (1 - Math.exp(-DT * 9)); if (tlS.w) tlS.e += (tlS.w - tlS.e) * (1 - Math.exp(-DT * 6)); tlS.w = 0;
+        tlV.set(0, 0, -1).applyQuaternion(torso.getWorldQuaternion(tlQ)); var back_ = Math.asin(clamp(tlV.y, -1, 1)) / D;
+        var tq = ph / (Math.PI * 2), run_ = clamp(RG, 0, 1) * clamp(GA, 0, 1), go_ = clamp(GA, 0, 1) * (1 - run_); tlS.r = Math.max(run_, tlS.r * Math.exp(-DT * 4)); var brk = clamp((tlS.r - run_) * 1.6, 0, 1);
+        tlS.a += ((MODEL && !studio ? clamp(wagA, 0, 32) : 0) * (1 - run_) * (1 - 0.5 * go_) * (1 - tlS.h) * (1 - brk) * (heldBall ? 0.35 : 1) - tlS.a) * (1 - Math.exp(-DT * 7));
+        var tx_ = 10 * run_ + (4 + 26 * Math.cos(Math.PI * 2 * (tq - 0.936))) * run_ + 6 * go_ * Math.cos(Math.PI * 2 * (tq - 0.86)) + (1 - run_) * clamp((20 - Pf.tail) * 0.3 - 0.12 * clamp(head.vy, -60, 60), -16, 14) * (1 - tlS.h) + tlS.k - 22 * brk * (1 - tlS.h) + (heldBall ? 14 * (1 - run_) * (1 - tlS.h) : 0)
+            + tlS.h * clamp(tlS.e - 48 - back_ + 6 * Math.sin(T * 2.6) + 4 * Math.sin(T * 5.7 + 1), -50, 45),
           tz_ = tlS.a * 1.1 * Math.sin(wagPh) + 6 * run_ * Math.cos(Math.PI * 2 * (tq - 0.3)) + 0.4 * clamp(Pf.tyaw, -30, 30) + clamp(hdgV * 5, -22, 22), tn = Math.ceil(DT / 0.009), th_ = DT / tn;
         for (i = 0; i < tn; i++) { tlS.xv += (2200 * (tx_ - tlS.x) - 62 * tlS.xv) * th_; tlS.x += tlS.xv * th_; tlS.zv += (1500 * (tz_ - tlS.z) - 44 * tlS.zv) * th_; tlS.z += tlS.zv * th_; }
         tlS.k *= Math.exp(-DT * 9);
