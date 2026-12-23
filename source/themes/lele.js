@@ -1454,7 +1454,7 @@ ${S} .sw-n{font-weight:700}
     var BONE_GROUP = { torso: 'torso', tail: 'tailG', neck: 'neckG', head: 'skull', earL: 'earL', earR: 'earR', jaw: 'jawG',
       tongue: 'tongueB' };
     /* legs of the model: three real segments each (shoulder/hip - elbow/stifle - wrist/hock - paw), solved by IK so paws stay planted */
-    var IK = null, GA = 0, gaitOn = false, RG = 0, GF = { FL: [0, 0, 0], FR: [0, 0, 0], HL: [0, 0, 0], HR: [0, 0, 0] }, tongueB = grp(jawG), shells = [];
+    var IK = null, GA = 0, gaitOn = false, RG = 0, GF = { FL: [0, 0, 0, 0], FR: [0, 0, 0, 0], HL: [0, 0, 0, 0], HR: [0, 0, 0, 0] }, piv = null, turnV = 0, spot = false, tongueB = grp(jawG), shells = [];
     function useModel(g) {
       var legs = { FL: legFL, FR: legFR, HL: legHL, HR: legHR }, i, bones = {}, P = {};
       var model = g.scene; frameG.add(model);
@@ -1865,7 +1865,7 @@ ${S} .sw-n{font-weight:700}
       var fold = clamp(1 - (kH.y - gnd) / L.H, 0, 1), phi;                  /* 0 standing .. 1 body on the floor */
       if (L.front) phi = plant * 58 * clamp((fold - 0.35) / 0.3, 0, 1) - (1 - plant) * (held ? 24 + 0.25 * k : (L.half ? 0.3 : 0.55) * Math.max(0, k));
       else phi = plant * 60 * clamp(fold / 0.5, 0, 1) - (1 - plant) * 0.2 * Math.max(0, k) + (L.side < 0 ? (1 - clamp(Pf.hrp, 0, 1)) * 80 : 0);
-      if (ga > 0) { kE.z += (L.E.z + gf[0] - kE.z) * ga; kE.y += (gnd - Math.max(0, Pf.lift) + gf[1] - kE.y) * ga; phi += (gf[2] - phi) * ga; }
+      if (ga > 0) { kE.x += gf[3] * ga; kE.z += (L.E.z + gf[0] - kE.z) * ga; kE.y += (gnd - Math.max(0, Pf.lift) + gf[1] - kE.y) * ga; phi += (gf[2] - phi) * ga; }
       if (!ga) kE.y += Math.max(0, gnd - kE.y) * up;
       /* folding down to sit or lie the hind feet come forward under him, soles flat, knees beside the belly */
       var fs = L.front ? 0 : clamp((fold - 0.12) / 0.45, 0, 1); fs = plant * (1 - ga) * fs * fs * (3 - 2 * fs); kE.z += 1.6 * fs;
@@ -1912,7 +1912,16 @@ ${S} .sw-n{font-weight:700}
     }
     function bump(q, at, w) { var d = q - at; d -= Math.round(d); return Math.abs(d) < w ? 0.5 + 0.5 * Math.cos(Math.PI * d / w) : 0; }
     /* one leg through a stride: p 0..1, stance share be, stride length S, paw lift h -> [z, y, paw angle] */
+    /* one leg while he turns on the spot: the paw stays put on the floor and the body turns over it, then it is lifted and set down further round.
+       w: angle turned per stride (+ to his left), px / pz: the point he turns about, x0 / z0: where the paw stands, all in his own frame */
+    function turnStep(out, p, be, w, px, pz, x0, z0, h, curl) {
+      p -= Math.floor(p); var a, q, e, x = x0 - px, z = z0 - pz;
+      if (p < be) { a = p / be - 0.5; out[1] = 0; out[2] = 0; }
+      else { q = (p - be) / (1 - be); e = q * q * (3 - 2 * q); a = 0.5 - e; out[1] = h * Math.pow(Math.sin(Math.PI * q), 1.2); out[2] = -curl * Math.sin(Math.PI * q); }
+      a *= clamp(w * be, -0.8, 0.8); out[3] = x * Math.cos(a) - z * Math.sin(a) - x; out[0] = z * Math.cos(a) + x * Math.sin(a) - z;
+    }
     function stride(out, p, be, S, h, curl) {
+      out[3] = 0;
       p -= Math.floor(p);
       if (p < be) { var t = p / be; out[0] = S * (0.5 - t); out[1] = 0; out[2] = -26 * Math.max(0, t - 0.55) / 0.45; return; }
       var q = (p - be) / (1 - be), e = q * q * q * (q * (6 * q - 15) + 10);
@@ -2127,6 +2136,7 @@ ${S} .sw-n{font-weight:700}
       if (d < 0.8) return true;
       pet.hd = Math.atan2(dx, dz);
       var diff = Math.abs(angd(pet.hd, hdg)), k = diff > 1.9 ? 0.12 : clamp(Math.cos(diff * 0.8), 0.12, 1);
+      if (MODEL && !run2 && diff > (turnV ? 0.7 : 1.1)) { if (Tg.look > 0.25) Tg.look = 0.25; return false; }   /* first he steps round to face the way he wants to go */
       var st = Math.min(d, sp * S_ * DT * k);
       pet.fx += dx / d * st; pet.fz += dz / d * st; moved = st;
       gait(Math.max(st, sp * S_ * DT * 0.3) / K, run2);
@@ -2367,22 +2377,30 @@ ${S} .sw-n{font-weight:700}
       yield* hold(0.45, function () { setTg('stand'); mouth = 1; });
     }
     Bh.stretch = function* () { faceCam(48); yield* hold(0.3, function () { setTg('stand'); }); yield* stretch(); };
-    function* circle(turns, R, sp) {
-      var a0 = hdg, dirc = Math.random() < 0.5 ? 1 : -1, tot = turns * 6.283, a = 0, cx = pet.fx + Math.cos(a0) * R * dirc, cz = pet.fz - Math.sin(a0) * R * dirc;
+    /* treading round in a small circle, nose to the floor */
+    function* circle(turns, R, rate) {
+      var dirc = roomSide(R, 0), a = 0, tot = turns * 6.283, v = 0;
       while (a < tot) {
-        var st = sp * S_ * DT; a += st / R;
-        var h = a0 + a * dirc; pet.hd = h; hdgSnap = true;
-        pet.fx = cx - Math.cos(h) * R * dirc; pet.fz = cz + Math.sin(h) * R * dirc; moved = st;
-        gait(st / K * 1.2, false); Tg.nk = 60; Tg.hp = 18; Tg.look = 0; O.spy += 16 * dirc;
+        v = Math.min(rate, v + 9 * DT, 0.5 + (tot - a) * 3.5); a += v * DT; turnAbout(dirc * v * DT, dirc * R, 0);
+        setTg('stand'); Tg.nk = 60; Tg.hp = 18; Tg.look = 0; O.spy += 5 * dirc;
         yield;
       }
     }
+    /* turn by da about a point of his own frame (px to his left, pz ahead) that stays where it is on the floor */
+    function turnAbout(da, px, pz) {
+      var c = Math.cos(hdg), n = Math.sin(hdg), cx = pet.fx + (px * c + pz * n) * K, cz = pet.fz + (pz * c - px * n) * K, h = hdg + da;
+      c = Math.cos(h); n = Math.sin(h); pet.fx = cx - (px * c + pz * n) * K; pet.fz = cz - (pz * c - px * n) * K; pet.hd = h; hdgSnap = true; piv = [px, pz];
+    }
+    /* turn to the side that has more floor */
+    function roomSide(R, pz) { var x = Math.cos(hdg) * R * K, m = (pet.x - W / 2); return Math.abs(m) < 0.15 * W || Math.abs(x) < 2 ? (Math.random() < 0.5 ? 1 : -1) : (m * x > 0 ? -1 : 1); }
+    /* a place to lie down where all of him fits, whichever way he turns */
+    function roomy(p) { var mx = Math.min(68 * K, W / 2), my = 54 * K * SP; p.x = clamp(p.x, mx, W - mx); p.y = clamp(p.y, Math.min(B.t, B.b - my), B.b - my); return p; }
     Bh.sleep = function* () {
       since.sleep = T;
-      var p = pickSpot({ bottom: true });
+      var p = roomy(pickSpot({ bottom: true }));
       yield* walkTo(p.x, p.y, { sp: 84 });
-      yield* circle(1.6, 9 * K, 76);
-      yield* turnTo((side() > 0 ? 50 : -50) * D, 0.8);
+      yield* circle(1.25, 6, 2.7);
+      yield* turnTo((side() > 0 ? 50 : -50) * D, 1.6);
       yield* hold(0.8, function () { setTg('lie'); wag(4, 5); });
       yield* hold(rand(1.4, 2.4), function (t) { setTg('chin'); eyes = t % 1.7 > 1.45 ? 1 : 0; wag(2, 3); });
       yield* hold(1.1, function (t, u) { setTg('lie'); Tg.hp = -14; eyes = 1; mouth = u > 0.15 && u < 0.85 ? 2 : 0; wag(0, 1); });
@@ -2404,17 +2422,20 @@ ${S} .sw-n{font-weight:700}
       yield* hold(0.45, function (t, u) { setTg('stand'); O.sy = -0.07 * (1 - u); eyes = 2; mouth = 1; wag(30, 24); });
     };
     Bh.spin = function* () {
-      var a0 = hdg, dirc = side(), t = 0, dur = 1.35;
-      while (t < dur) {
-        t += DT;
-        var u = Math.min(1, t / dur), e = u * u * (3 - 2 * u);
-        pet.hd = a0 + e * Math.PI * 4 * dirc; hdgSnap = true;
-        setTg('stand'); gait(1.9, false); Tg.look = 0; Tg.hyaw = 26 * dirc; Tg.tyaw = -30 * dirc; O.broll = -8 * dirc; O.spy += 8 * dirc; O.lift = 1.5 * Math.abs(Math.sin(t * 16));
-        mouth = 1; wag(26, 20); O.earL = O.earR = 52 * Math.sin(Math.PI * u);
+      /* a happy spin, paw by paw: he looks round over his shoulder, the body curls after the head, the hind legs tread nearly on the spot and
+         the lone front leg hops round them; once round and on until he faces you */
+      var dirc = roomSide(5, 0), v = 0, a = 0, tot;
+      yield* hold(0.22, function (t, u) { setTg('stand'); Tg.look = 0; Tg.hyaw = 30 * dirc; Tg.nyaw = 18 * dirc; O.spy = 8 * dirc * u; mouth = 1; eyes = 0; wag(26, 20); });
+      tot = dirc * angd(dirc * 18 * D, hdg); while (tot < 5) tot += Math.PI * 2;
+      while (a < tot - 0.02) {
+        v = Math.min(4.9, v + 16 * DT, 0.35 + (tot - a) * 4.2); var da = Math.min(v * DT, tot - a), e = clamp(v / 4.9, 0, 1); a += da; turnAbout(dirc * da, 4 * dirc, -6);
+        setTg('stand'); Tg.look = 0; Tg.hyaw = 28 * dirc * e; Tg.nyaw = 20 * dirc * e; Tg.nk = 22; O.hr = 6 * dirc * e; O.earL = O.earR = 26 * e;
+        mouth = 1; wag(26, 20);
         yield;
       }
-      heartUp(); faceCam(rand(10, 30));
-      yield* hold(0.8, function () { setTg('sit'); eyes = 2; mouth = 1; wag(28, 20); });
+      heartUp();
+      yield* hold(0.25, function () { setTg('stand'); mouth = 1; eyes = 2; });
+      yield* hold(0.9, function () { setTg('sit'); eyes = 2; mouth = 1; wag(28, 20); });
     };
     Bh.roll = function* () {
       var sd = side(), dirc = -sd, h = 0.9, a0;
@@ -2508,6 +2529,7 @@ ${S} .sw-n{font-weight:700}
     Bh.grumble = function* () {
       bubble('嗯…');
       if (Math.random() < 0.5) {
+        var q = roomy({ x: pet.x, y: pet.y }); if (Math.hypot(q.x - pet.x, q.y - pet.y) > 8) { yield* walkTo(q.x, q.y, { sp: 70 }); yield* turnTo((side() > 0 ? 50 : -50) * D, 1.6); }   /* no room to lie here: a few steps in first */
         yield* hold(0.6, function (t) { sleepPose(); eyes = 1; O.hp = -3 * Math.sin(t * 6); });
         yield* snooze(rand(6, 10));
         yield* wake();
@@ -2633,7 +2655,7 @@ ${S} .sw-n{font-weight:700}
     function step() {
       var i, k;
       for (k in BASE3) { Tg[k] = BASE3[k]; O[k] = 0; }
-      mouth = 0; wagA = 5; wagS = 5; tl = 0; tr = 0; tc = 0; breath = 2.4; moved = 0; hdgSnap = false; lookMode = 0; runMode = false; gaitOn = false;
+      mouth = 0; wagA = 5; wagS = 5; tl = 0; tr = 0; tc = 0; breath = 2.4; moved = 0; hdgSnap = false; piv = null; lookMode = 0; runMode = false; gaitOn = false;
       if (T > blinkAt + 0.13) blinkAt = T + rand(2, 5);
       eyes = T > blinkAt ? 1 : 0;
       if (studio) {
@@ -2666,17 +2688,30 @@ ${S} .sw-n{font-weight:700}
         else if (MODEL && (k === 'pl' || k === 'frp' || k === 'hrp')) spring(k, Tg[k], 12, 1); else spring(k, Tg[k], MODEL ? 11 : 14, MODEL ? 0.9 : 0.78);
         Pf[k] = cur[k] + O[k];
       }
-      GA += ((gaitOn ? 1 : 0) - GA) * (1 - Math.exp(-DT * 11)); RG += ((runMode ? 1 : 0) - RG) * (1 - Math.exp(-DT * 9)); if (!gaitOn && GA < 0.004) GA = 0;
+      GA += ((gaitOn || spot ? 1 : 0) - GA) * (1 - Math.exp(-DT * (spot ? 18 : 11))); RG += ((runMode ? 1 : 0) - RG) * (1 - Math.exp(-DT * 9)); if (!gaitOn && GA < 0.004) GA = 0; spot = false;
       /* heading */
       var dh = angd(pet.hd, hdg), oh = hdg;
-      if (hdgSnap) hdg = pet.hd; else hdg += dh * (1 - Math.exp(-DT * (runMode ? 11 : MODEL ? 6 : 8)));
+      if (hdgSnap) { hdg = pet.hd; turnV = 0; }
+      else if (MODEL && !runMode && !carrying) {   /* a dog cannot whip round on the spot: the turn builds up, has a top speed and runs out softly */
+        var tv = clamp(dh * 6, -4.4, 4.4); if (tv * turnV < 0) turnV = 0; if (Math.abs(tv) > Math.abs(turnV)) tv = turnV + clamp(tv - turnV, -20 * DT, 20 * DT);
+        turnV = Math.abs(dh) < 0.01 ? 0 : tv; hdg += Math.abs(dh) < 0.01 ? dh : Math.abs(tv * DT) > Math.abs(dh) ? dh : tv * DT;
+      }
+      else { turnV = 0; hdg += dh * (1 - Math.exp(-DT * (runMode ? 11 : MODEL ? 6 : 8))); }
       hdgV = angd(hdg, oh) / DT;
       if (!moved && !studio && Math.abs(hdgV) > 0.5 && cur.by < 4 && cur.lift < 2 && !carrying) {
         /* turning on the spot: shuffle the feet */
-        if (MODEL) { gaitOn = true; GA += (0.9 - GA) * (1 - Math.exp(-DT * 14)); ph += Math.abs(hdgV) * DT * 4.2; var qt = ph / 6.2832; stride(GF.HL, qt, 0.6, 3, 2.4, 20); stride(GF.HR, qt + 0.5, 0.6, 3, 2.4, 20); stride(GF.FL, qt + 0.24, 0.62, 3, 3, 40); Pf.bp += 1.6 * Math.cos(ph - 3.7); }
+        if (MODEL) {
+          /* same rhythm as his walk: hind paws right then left, then the lone front paw hops round. Slow turns take small steps, fast ones quicker and wider ones */
+          var av = Math.abs(hdgV), cad = clamp(1.5 + av * 0.55, 1.9, 4.3), tw = hdgV / cad, te = clamp(av / 2.5, 0, 1), sg = hdgV > 0 ? 1 : -1, ax = piv ? piv[0] : 0, az = piv ? piv[1] : 0;
+          gaitOn = spot = true; ph += cad * DT * Math.PI * 2; var qt = ph / (Math.PI * 2);
+          turnStep(GF.HL, qt - 0.1, 0.56, tw, ax, az, IK.HL.E.x, IK.HL.E.z, 1.4 + 1.6 * te, 24); turnStep(GF.HR, qt + 0.3, 0.56, tw, ax, az, IK.HR.E.x, IK.HR.E.z, 1.4 + 1.6 * te, 24);
+          turnStep(GF.FL, qt - 0.37, 0.5, tw, ax, az, 0.4, IK.FL.E.z, 2 + 2.6 * te, 46); GF.FL[3] += 2 * sg * te;   /* the curled chest hangs a little to the inside */
+          Pf.bp += (0.6 + 3.4 * te) * Math.cos(Math.PI * 2 * (qt - 0.12)); Pf.by -= 0.5 * te * Math.cos(Math.PI * 2 * (qt - 0.3)); Pf.nk += 3 * te * Math.cos(Math.PI * 2 * (qt - 0.58)); Pf.spp += 4 * te * Math.cos(Math.PI * 2 * qt);
+        } else {
         turnPh += Math.abs(hdgV) * DT * 5.5; var s = Math.sin(turnPh), c = Math.cos(turnPh), en = clamp(Math.abs(hdgV) / 2.5, 0, 1);
         Pf.flu += 9 * s * en; Pf.hru += 8 * s * en; Pf.fru -= 9 * s * en; Pf.hlu -= 8 * s * en;
         Pf.flk += 26 * Math.max(0, c) * en; Pf.hrk += 22 * Math.max(0, c) * en; Pf.frk += 26 * Math.max(0, -c) * en; Pf.hlk += 22 * Math.max(0, -c) * en;
+        }
       }
       if (!carrying) Pf.broll += clamp(-hdgV * (runMode ? 2.6 : 1.4), -14, 14) * (moved ? 1 : 0.3);
       if (MODEL) {
@@ -2825,6 +2860,14 @@ ${S} .sw-n{font-weight:700}
       },
       play: function (name, arg) { if (!dead && !reduce && Bh[name]) { carrying = false; start(name, arg); } },
       /* dev: joint angles of each leg in degrees: [upper bone forward of straight down (seen from the trunk), knee / elbow, hock / wrist, sideways lean of the upper bone] */
+      /* dev: paws in the floor plane (model units), lift, and whether he is turning on the spot */
+      pawsW: function () { var o = { turn: !moved && Math.abs(hdgV) > 0.5 }; ['HL', 'HR', 'FL'].forEach(function (n) { var v = IK[n].d[2].clone(); IK[n].g[2].localToWorld(v); o[n] = [v.x / K, v.z / K, GF[n][1]]; }); return o; },
+      /* dev: screen box around head, rump and paws: left, right, top, bottom */
+      ext: function () {
+        var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; function add(v, r) { f2s(v.x, v.y, v.z, sa); x0 = Math.min(x0, sa.x - r * K); x1 = Math.max(x1, sa.x + r * K); y0 = Math.min(y0, sa.y - r * K); y1 = Math.max(y1, sa.y + r * K); }
+        add(new THREE.Vector3().setFromMatrixPosition(skull.matrixWorld), 11); add(torso.localToWorld(new THREE.Vector3(0, 1, -5)), 9);
+        Object.keys(IK).forEach(function (n) { if (IK[n].g) add(IK[n].g[2].localToWorld(IK[n].d[2].clone()), 2.5); }); return [x0, x1, y0, y1];
+      },
       fore: function () { var L = IK.FR; return [Math.round(L.bk), Math.round(L.sw), Math.round(L.lo * 100)]; },
       joints: function () {
         var o = {}, q = new THREE.Quaternion(), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], R = 180 / Math.PI;
