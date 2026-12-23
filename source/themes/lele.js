@@ -1477,30 +1477,30 @@ ${S} .sw-n{font-weight:700}
       INJ = 0; MODEL = true;      /* the injured front stance (right front held up) is the model's rest pose */
       K *= 1.7; root.scale.setScalar(K); heldMesh.scale.multiplyScalar(1 / 1.7);   /* he reads better a little larger on the page */
       /* poses for the model. Paws are planted by IK (pl), the healed right front leg (frp 0) stays tucked unless he lies down */
-      POSE3.sit = mix3(SIT3, { bp: 42, by: 13.6, hlu: 15, hru: 15, hlk: 0, hrk: 0, hla: 9, hra: 9, flu: 2, fru: 2, nk: -8, hp: -3 });
-      POSE3.lie = mix3(LIE3, { by: 13.6, hlu: 15, hru: 15, hlk: 0, hrk: 0, hla: 10, hra: 10, flu: 52, fru: 48, flk: 0, frk: 0, fla: 2, fra: 2, frp: 1, nk: 14 });
+      POSE3.sit = mix3(SIT3, { bp: 42, by: 12.5, hlu: 15, hru: 15, hlk: 0, hrk: 0, hla: 9, hra: 9, flu: 2, fru: 2, nk: -8, hp: -3 });
+      POSE3.lie = mix3(LIE3, { by: 12.7, hlu: 15, hru: 15, hlk: 0, hrk: 0, hla: 10, hra: 10, flu: 52, fru: 48, flk: 0, frk: 0, fla: 2, fra: 2, frp: 1, nk: 14 });
       /* from the ball frames (139-168): reach with the good paw, right one folded; then rump up, nose on the ground */
       POSE3.pounce = { bp: -20, by: -0.3, hlu: -20, hru: -14, flu: 58, nk: 40, hp: 16, look: 0 };
       POSE3.nose = { bp: -27, by: -0.5, hlu: -10, hru: -4, flu: 24, nk: 62, hp: 44, look: 0 };
       /* from the photos: flat out on his side, and chin on the floor */
       POSE3.side = { by: 12.5, roll: 82, hlu: 30, hru: 46, hlk: 10, hrk: 10, flu: 62, fru: 40, flk: 0, frk: 20, nk: 26, hp: 0, look: 0, pl: 0, frp: 1 };
       POSE3.chin = mix3(POSE3.lie, { nk: 86, hp: -6, look: 0.1, earL: 6, earR: 6 });
-      POSE3.sleep = mix3(POSE3.lie, { by: 13.6, nk: 62, hp: 8, hyaw: -26, nyaw: -20, hr: -14, earL: 12, earR: 12, look: 0, broll: 5 });
+      POSE3.sleep = mix3(POSE3.lie, { by: 12.7, nk: 62, hp: 8, hyaw: -26, nyaw: -20, hr: -14, earL: 12, earR: 12, look: 0, broll: 5 });
       POSE3.bow = { bp: -31, by: -0.4, hlu: -12, hru: -12, flu: 58, fru: 52, frp: 1, nk: 26, hp: -12, look: 0.5 };
       /* stretching: chest on the floor, forearms flat far in front, hind legs straight and leaning back, rump the highest point; then he rolls forward and trails his hind legs */
-      POSE3.reach = { bp: -38, by: -0.8, hlu: -24, hru: -22, flu: 78, fru: 72, frp: 1, nk: 34, hp: -20, look: 0 };
+      POSE3.reach = { bp: -38, by: -0.8, hlu: -24, hru: -22, flu: 48, fru: 46, frp: 1, nk: 34, hp: -20, look: 0 };
       POSE3.trail = { bp: 9, by: 3.2, hlu: -52, hru: -46, flu: -8, nk: -6, hp: -14, look: 0 };
       /* muzzle down inside the bowl (measured: 22 in front, 4 up); the good front leg stands straight behind the rim, the right one stays folded under his chest */
       POSE3.eat = { bp: -19, by: 0, flu: 0, fru: 26, frk: 88, nk: 104, hp: 42, look: 0 };
       POSE3.sniff = { bp: -20, by: 0.4, flu: 6, fru: 26, frk: 88, nk: 108, hp: 34, look: 0, earL: -4, earR: -4 };
       POSE3.dangle = mix3(POSE3.dangle, { pl: 0, frp: 1 });
       /* on his back: hind legs folded and fallen open, front paws limp over the chest, chin tucked so the upside-down face still looks at you */
-      POSE3.roll = { by: 12.5, hlu: 88, hlk: 136, hru: 80, hrk: 142, hla: 38, hra: 38, flu: 55, flk: 118, fru: 44, frk: 138, fla: 8, fra: 4, nk: 72, hp: 46, look: 0, pl: 0, frp: 1, fr: 1 };
+      POSE3.roll = { by: 12.5, hlu: 15, hlk: 0, hru: 15, hrk: 0, hla: 10, hra: 10, flu: 55, flk: 118, fru: 44, frk: 138, fla: 8, fra: 4, nk: 72, hp: 46, look: 0, pl: 0, frp: 1, fr: 1 };
       /* shaking hands: he offers the right front, the one that never carries weight; the left one stands */
       POSE3.paw = mix3(POSE3.sit, { fru: 98, frk: 0, broll: 3, hr: -8, look: 0.95 });
       POSE3.scratch = mix3(POSE3.sit, { hrp: 0, hru: 138, hrk: 14, hra: 30, hr: -26, hyaw: -34, nyaw: -22, nk: 20, hp: 18, broll: 9, look: 0 });
       /* how the back lies in each pose */
-      var SPINE = { sit: [13, 0, 0], paw: [12, 5, 4], scratch: [14, -14, -5], lie: [5, 7, 3], chin: [3, 7, 3], sleep: [15, -20, -4], side: [8, 0, 0], roll: [12, 0, 0], bow: [-13, 0, 0], reach: [-17, 0, 0], trail: [-9, 0, 0], pounce: [-9, 5, 0], nose: [-6, 0, 0], eat: [9, 0, 0], sniff: [9, 0, 0], dangle: [14, 0, 0] };
+      var SPINE = { sit: [20, 0, 0], paw: [18, 5, 4], scratch: [14, -14, -5], lie: [5, 7, 3], chin: [3, 7, 3], sleep: [15, -20, -4], side: [8, 0, 0], roll: [12, 0, 0], bow: [-13, 0, 0], reach: [-17, 0, 0], trail: [-9, 0, 0], pounce: [-9, 5, 0], nose: [-6, 0, 0], eat: [9, 0, 0], sniff: [9, 0, 0], dangle: [14, 0, 0] };
       Object.keys(SPINE).forEach(function (n) { POSE3[n].spp = SPINE[n][0]; POSE3[n].spy = SPINE[n][1]; POSE3[n].spt = SPINE[n][2]; });
       [legFL, legFR, legHL, legHR].forEach(function (L) { L.low.position.y = -LU; });
       var sk = P.headC.clone().sub(P.head);
@@ -1811,33 +1811,44 @@ ${S} .sw-n{font-weight:700}
     function basis(d, out) { kY.copy(d).normalize(); kX.set(1, 0, 0).addScaledVector(kY, -kY.x).normalize(); kZ.crossVectors(kX, kY); return out.makeBasis(kX, kY, kZ); }
     function aim(g, at, rest, dir) { g.position.copy(at); basis(rest, mA).transpose(); basis(dir, mB).multiply(mA); g.quaternion.setFromRotationMatrix(mB); }
     function legIK(n, u, k, a, plant) {
-      var L = IK[n], l = L.H / 2, ga = n === 'FR' ? GA * RG : GA, held = L.front && L.side < 0 ? (1 - clamp(Pf.frp, 0, 1)) * (1 - ga) : 0, gf = GF[n], gnd = 1.3 - RP, up = Math.cos(Pf.roll * D) > 0.6;
+      var L = IK[n], l = L.H / 2, ga = n === 'FR' ? GA * RG : GA, held = L.front && L.side < 0 ? (1 - clamp(Pf.frp, 0, 1)) * (1 - ga) : 0, gf = GF[n], gnd = 1.3 - RP, up = clamp((Math.cos(Pf.roll * D) - 0.55) / 0.35, 0, 1);   /* 1 on his feet .. 0 lying on his side */
       kH.copy(L.A).sub(IK.T); if (L.front) chestPt(kH); else kH.applyQuaternion(torso.quaternion).add(torso.position);
       /* where the paw wants to be: under its own joint, swung by the pose's angles */
       kE.set(L.E.x + L.side * 2 * l * Math.sin(a * D), kH.y - L.H + 2 * l - l * Math.cos(u * D) - l * Math.cos((u - k) * D), kH.z + L.E.z - L.A.z + l * Math.sin(u * D) + l * Math.sin((u - k) * D));
       if (n === 'FL') kE.x += (0.4 - L.E.x) * plant;                       /* the good front leg stands under the middle of his chest */
       if (held) { kE.y += 6.4 * held; kE.z += 6.4 * held; kE.x -= 0.9 * held; plant *= 1 - held; }
-      plant *= 1 - clamp(Pf.lift / 8, 0, 1);
+      plant *= (1 - clamp(Pf.lift / 8, 0, 1)) * up;
       kE.y += (gnd - kE.y) * plant;
       var fold = clamp(1 - (kH.y - gnd) / L.H, 0, 1), phi;                  /* 0 standing .. 1 body on the floor */
       if (L.front) phi = plant * 58 * clamp((fold - 0.35) / 0.3, 0, 1) - (1 - plant) * (held ? 34 + 0.25 * k : 0.55 * Math.max(0, k));
       else phi = plant * 60 * clamp(fold / 0.5, 0, 1) - (1 - plant) * 0.2 * Math.max(0, k) + (L.side < 0 ? (1 - clamp(Pf.hrp, 0, 1)) * 80 : 0);
       if (ga > 0) { kE.z += (L.E.z + gf[0] - kE.z) * ga; kE.y += (gnd - Math.max(0, Pf.lift) + gf[1] - kE.y) * ga; phi += (gf[2] - phi) * ga; }
-      if (up && !ga) kE.y = Math.max(kE.y, gnd);
-      var th = L.t0 + phi * D, pl = L.d[2].length();
-      kP.set(L.d[2].x, -Math.cos(th) * pl, Math.sin(th) * pl); kC.copy(kE).sub(kP);
-      kD.copy(kC).sub(kH); var d = kD.length(), dm = clamp(d, Math.abs(L.a - L.b) + 1.6, L.a + L.b - 0.12); kD.multiplyScalar(1 / (d || 1)); kC.copy(kH).addScaledVector(kD, dm);
-      var ca = clamp((L.a * L.a + dm * dm - L.b * L.b) / (2 * L.a * dm), -1, 1), sa_ = Math.sqrt(1 - ca * ca), bend = L.front ? -1 : 1, pn = Math.hypot(kD.y, kD.z) || 1;
-      kB.copy(kH).addScaledVector(kD, L.a * ca); kB.y += bend * L.a * sa_ * kD.z / pn; kB.z -= bend * L.a * sa_ * kD.y / pn;   /* stifle bends forward, elbow back */
-      if (up && kB.y < gnd + 0.6) kB.y = gnd + 0.6;
+      if (!ga) kE.y += Math.max(0, gnd - kE.y) * up;
+      /* folding down to sit or lie the hind feet come forward under him, soles flat, knees beside the belly */
+      var fs = L.front ? 0 : clamp((fold - 0.12) / 0.45, 0, 1); fs = plant * (1 - ga) * fs * fs * (3 - 2 * fs); kE.z += 1.6 * fs;
+      /* two bones and a joint limit: stifle and elbow never fold tighter than a dog's (about 50 degrees each), the hock not under 42.
+         If the paw is asked too close, the hock / wrist moves out along the floor instead; if the sole asks too much of the hock, the heel lifts */
+      var th = L.t0 + phi * D, pl = L.d[2].length(), free = n === 'FR', mn = free ? Math.abs(L.a - L.b) + 1.6 : Math.sqrt(L.a * L.a + L.b * L.b - 2 * L.a * L.b * Math.cos((L.front ? 52 : 50) * D)), bend = L.front ? -1 : 1, it, d, dm, ca, sa_, pn, t2;
+      for (it = 0; it < 4; it++) {
+        kP.set(L.d[2].x, -Math.cos(th) * pl, Math.sin(th) * pl); kC.copy(kE).sub(kP);
+        kD.copy(kC).sub(kH); d = kD.length();
+        if (!it) { t2 = kD.z < (L.front ? -2 : -3 * fs) ? -1 : 1; L.sg = L.sg === undefined ? t2 : L.sg + (t2 - L.sg) * (1 - Math.exp(-DT * 12)); }   /* which way the paw gives way, changed over a few frames */
+        if (!free && d < mn) { d = mn * mn - kD.y * kD.y - kD.x * kD.x; if (d > 0) { kC.z = kH.z + L.sg * Math.sqrt(d); kE.copy(kC).add(kP); } kD.copy(kC).sub(kH); d = kD.length(); }
+        dm = clamp(d, mn, L.a + L.b - 0.12); kD.multiplyScalar(1 / (d || 1)); kC.copy(kH).addScaledVector(kD, dm);
+        ca = clamp((L.a * L.a + dm * dm - L.b * L.b) / (2 * L.a * dm), -1, 1); sa_ = Math.sqrt(1 - ca * ca); pn = Math.hypot(kD.y, kD.z) || 1;
+        kB.copy(kH).addScaledVector(kD, L.a * ca); t2 = 0.42 * fs; kB.y += bend * L.a * sa_ * Math.cos(t2) * kD.z / pn; kB.z -= bend * L.a * sa_ * Math.cos(t2) * kD.y / pn; kB.x += L.side * L.a * sa_ * Math.sin(t2);   /* stifle bends forward, elbow back */
+        if (L.front) break;
+        t2 = Math.atan2(kC.z - kB.z, kB.y - kC.y) + 137 * D; if (th <= t2 + 0.01) break; th = t2;
+      }
+      kB.y += Math.max(0, gnd + 0.6 - kB.y) * up;
       aim(L.g[2], kC, L.d[2], kP); kD.copy(kB).sub(kH); aim(L.g[0], kH, L.d[0], kD); kD.copy(kC).sub(kB); aim(L.g[1], kB, L.d[1], kD);
-      if (Pf.fr > 0.01) legLoose(n, L, clamp(Pf.fr, 0, 1));
+      var fr = n === 'HR' ? Math.max(Pf.fr, 1 - Pf.hrp) : Pf.fr; if (fr > 0.01) legLoose(n, L, clamp(fr, 0, 1));
     }
     /* legs that carry no weight (on his back): turned joint by joint like a real dog's, inside the joints' range.
        hind [femur, stifle, hock, fall, open], front [upper arm, elbow, wrist bend, fall, open]; femur / upper arm: degrees forward from straight
        "down"; stifle, hock, elbow: the inner angle of the joint; fall: the whole leg sinks outward; open: the knee / elbow turns outward */
-    var LOOSE = { HL: [80, 60, 84, 18, 32], HR: [74, 66, 90, 20, 36], FL: [-28, 92, 88, 10, 10], FR: [-24, 74, 104, 6, 8] }, LIM = { H: [[-35, 105], [57, 158], [42, 160], [-5, 30], [0, 48]], F: [[-65, 60], [50, 160], [0, 135], [-5, 25], [-5, 25]] };
-    var lsC = {}, lsO = {}, qF = new THREE.Quaternion(), qR = new THREE.Quaternion(), qS = new THREE.Quaternion(), eU = new THREE.Euler(), vX1 = new THREE.Vector3(1, 0, 0);
+    var LOOSE = { HL: [80, 60, 84, 18, 32], HR: [74, 66, 90, 20, 36], FL: [-28, 92, 88, 10, 10], FR: [-24, 74, 104, 6, 8] }, LIM = { H: [[-35, 105], [57, 158], [42, 160], [-5, 38], [0, 48]], F: [[-65, 60], [50, 160], [0, 135], [-5, 25], [-5, 25]] };
+    var SCR = [92, 112, 126, 36, 26], lsC = {}, lsO = {}, qF = new THREE.Quaternion(), qR = new THREE.Quaternion(), qS = new THREE.Quaternion(), eU = new THREE.Euler(), vX1 = new THREE.Vector3(1, 0, 0);
     Object.keys(LOOSE).forEach(function (n) { lsC[n] = LOOSE[n].slice(); lsO[n] = [0, 0, 0, 0, 0]; });
     function legLoose(n, L, w) {
       var a = lsC[n], th = [a[0], 0, 0], i;
@@ -1851,7 +1862,8 @@ ${S} .sw-n{font-weight:700}
       }
     }
     function looseStep() {
-      var q = 1 - Math.exp(-DT * 16);
+      var q = 1 - Math.exp(-DT * (Pf.hrp < 0.9 ? 40 : 16)), sc = clamp(1 - Pf.hrp, 0, 1);
+      if (sc > 0.01) for (var e = 0; e < 5; e++) lsO.HR[e] += (SCR[e] - LOOSE.HR[e]) * sc;   /* scratching: thigh drawn up, knee and hock half open, the leg swung out past the ribs */
       Object.keys(LOOSE).forEach(function (n) { var lim = LIM[n[0]]; for (var i = 0; i < 5; i++) { lsC[n][i] += (clamp(LOOSE[n][i] + lsO[n][i], lim[i][0], lim[i][1]) - lsC[n][i]) * q; lsO[n][i] = 0; } });
     }
     function bump(q, at, w) { var d = q - at; d -= Math.round(d); return Math.abs(d) < w ? 0.5 + 0.5 * Math.cos(Math.PI * d / w) : 0; }
@@ -2162,9 +2174,9 @@ ${S} .sw-n{font-weight:700}
       pet.hd = to;
     }
     Bh.scratch = function* () {
-      pet.hd = (MODEL ? rand(2, 16) : rand(25, 45)) * D;
+      pet.hd = (MODEL ? rand(-26, -14) : rand(25, 45)) * D;
       yield* hold(0.45, function () { setTg('sit'); });
-      yield* hold(2.1, function (t) { setTg('scratch'); O.hru = 9 * Math.sin(t * 30); O.hrk = 12 * Math.sin(t * 30 + 1); O.hp = 1.5 * Math.sin(t * 30); O.earR = 26 + 20 * Math.sin(t * 30 + 0.6); O.broll = 0.8 * Math.sin(t * 30); eyes = 2; wag(3, 6); });
+      yield* hold(2.1, function (t) { setTg('scratch'); lsO.HR = [6 * Math.sin(t * 30), 15 * Math.sin(t * 30 + 0.7), 16 * Math.sin(t * 30 + 1.3), 0, 2 * Math.sin(t * 30)]; O.hp = 1.5 * Math.sin(t * 30); O.earR = 26 + 20 * Math.sin(t * 30 + 0.6); O.broll = 0.8 * Math.sin(t * 30); eyes = 2; wag(3, 6); });
       yield* hold(0.4, function () { setTg('sit'); });
     };
     Bh.shake = function* () {
@@ -2305,7 +2317,7 @@ ${S} .sw-n{font-weight:700}
     function* stretch() {
       /* sink slowly, lean back into it with a yawn and a small tremble, then forward over the front leg */
       yield* hold(0.55, function (t, u) { setTg('bow'); Tg.look = 0; mouth = 0; });
-      yield* hold(1.9, function (t, u) { var p = Math.sin(Math.PI * Math.min(1, u * 1.15)); setTg('reach'); O.bp = -2.5 * p; O.hlu = O.hru = -5 * p; O.flu = O.fru = 6 * p; O.hp = -8 * p + 0.5 * p * Math.sin(t * 46); O.broll = 0.35 * p * Math.sin(t * 46); eyes = 1; mouth = u > 0.22 && u < 0.8 ? 2 : 0; Tg.earL = Tg.earR = -8; });
+      yield* hold(1.9, function (t, u) { var p = Math.sin(Math.PI * Math.min(1, u * 1.15)); setTg('reach'); O.bp = -2.5 * p; O.hlu = O.hru = -5 * p; O.flu = O.fru = 3 * p; O.hp = -8 * p + 0.5 * p * Math.sin(t * 46); O.broll = 0.35 * p * Math.sin(t * 46); eyes = 1; mouth = u > 0.22 && u < 0.8 ? 2 : 0; Tg.earL = Tg.earR = -8; });
       yield* hold(0.3, function () { setTg('stand'); });
       yield* hold(1.05, function (t, u) { var p = Math.sin(Math.PI * u); setTg('trail'); O.hlu = -6 * p; O.hru = -5 * p; O.hp = -4 * p; eyes = u < 0.75 ? 1 : 0; mouth = 0; });
       yield* hold(0.45, function () { setTg('stand'); mouth = 1; });
@@ -2369,7 +2381,7 @@ ${S} .sw-n{font-weight:700}
       a0 = cur.roll;
       function at(r) { Tg.roll = r * dirc; force('roll', r * dirc); }
       function ease(u) { return u * u * (3 - 2 * u); }
-      yield* hold(0.62, function (t, u) { setTg(u < 0.45 ? 'side' : 'roll'); at(a0 * dirc + (158 - a0 * dirc) * ease(u)); Tg.hyaw = 36 * sd * u; eyes = 2; mouth = 1; tr = 58 * sd * u; tl = -0.15 * u; O.earL = O.earR = 26 * Math.sin(Math.PI * u); });
+      yield* hold(0.62, function (t, u) { setTg(u < 0.45 ? 'side' : 'roll'); Tg.fr = 1; at(a0 * dirc + (158 - a0 * dirc) * ease(u)); Tg.hyaw = 36 * sd * u; eyes = 2; mouth = 1; tr = 58 * sd * u; tl = -0.15 * u; O.earL = O.earR = 26 * Math.sin(Math.PI * u); });
       /* wriggling: the back rubs from side to side, shoulders and rump against each other, the head swinging the other way; legs loose, a few kicks */
       yield* hold(3, function (t, u) {
         var e = Math.min(1, t * 3, (3 - t) * 3), w = Math.sin(t * 9.5), w2 = Math.sin(t * 9.5 - 0.9), kick = Math.pow(Math.max(0, Math.sin(t * 2.1 - 0.4)), 4);
@@ -2768,6 +2780,16 @@ ${S} .sw-n{font-weight:700}
         if (window.WeddingThemes.lele.pet === api) window.WeddingThemes.lele.pet = null;
       },
       play: function (name, arg) { if (!dead && !reduce && Bh[name]) { carrying = false; start(name, arg); } },
+      /* dev: joint angles of each leg in degrees: [upper bone forward of straight down (seen from the trunk), knee / elbow, hock / wrist, sideways lean of the upper bone] */
+      joints: function () {
+        var o = {}, q = new THREE.Quaternion(), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], R = 180 / Math.PI;
+        Object.keys(LOOSE).forEach(function (n) {
+          var L = IK[n]; q.copy(torso.quaternion); if (L.front) q.multiply(loinG.quaternion).multiply(chestG.quaternion); q.invert();
+          v.forEach(function (e, i) { e.copy(L.d[i]).applyQuaternion(L.g[i].quaternion).applyQuaternion(q); });
+          o[n] = [Math.atan2(v[0].z, -v[0].y) * R, 180 - v[0].angleTo(v[1]) * R, 180 - v[1].angleTo(v[2]) * R, L.side * Math.asin(clamp(v[0].x / v[0].length(), -1, 1)) * R].map(Math.round);
+        });
+        return o;
+      },
       state: function () { heldMesh.getWorldPosition(v2); return { name: genName, mouth: [Math.hypot(v2.x - pet.fx, v2.z - pet.fz) / K, v2.y / K], x: pet.x, y: pet.y, hx: head.x, hy: head.y, asleep: asleep, acc: acc, ears: [ear.l + (IK ? 32 : 20), ear.r + (IK ? 32 : 20)], stride: ph / 6.2832, ball: ball.on, bx: ball.x, by: ball.y, held: heldBall, shown: shown, v: speedU, bp: Pf.bp, lift: Pf.lift, paws: { HL: GF.HL.slice(), HR: GF.HR.slice(), FL: GF.FL.slice(), FR: GF.FR.slice() }, running: !!raf, curls: curlCount }; },
       /* dev / character-sheet helpers */
       perf: function () { return { frames: perf.n, frameMs: perf.dt, cpuMs: perf.cpu, maxMs: perf.max, pixelRatio: PR, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, curls: curlCount }; },
