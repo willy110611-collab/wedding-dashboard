@@ -1615,7 +1615,7 @@ ${S} .sw-n{font-weight:700}
     }
     /* her tail, from the street photo and the video: one short stub, a fifth of the back long, set high on the rump, tipped up and back, with a
        round fluffy end. It is grown out of the same skin (same coat, same curls) on a bone of its own, so it can wag */
-    var JAWMAX = 0.4, flexM = [];
+    var JAWMAX = 0.4, flexM = [], teethM = [];
     var ONE_ = new THREE.Vector3(1, 1, 1), tngMesh = null, tngIn = 0, tIn = 0;   /* 1: the tongue lies in the mouth behind the lower teeth */
     var stubG = null, STUB = 6.6, tlS = { x: 0, xv: 0, z: 0, zv: 0, a: 0, k: 0, w: 0, h: 0, e: 55, r: 0 }, tlV = new THREE.Vector3(), tlQ = new THREE.Quaternion();   /* x: tipped forward / up, z: to the side, a: how strongly he is wagging */
     function shortTail(model, tb) {
@@ -1848,10 +1848,10 @@ ${S} .sw-n{font-weight:700}
         var v = [], cc = [], q = [], nr = 9, na = 10, e, a;
         for (e = 0; e <= nr; e++) {
           var f = e / nr, sw = tip ? Math.pow(1 - f, 0.62) * (1 + 0.25 * f) : Math.sqrt(Math.max(0, 1 - Math.pow(f, 5))), cx = x + out * f * f, cz = z - back * f * f;
-          c0.copy(lin('#C9A98C')).lerp(c1.copy(lin(tip ? '#FFFBF0' : '#F1E8D6')), ss(0, 0.35, f));
+          c0.copy(lin('#8E5F55')).lerp(c1.copy(lin(tip ? '#DCC9B2' : '#CDB6A0')), ss(0.1, 0.85, f));
           for (a = 0; a <= na; a++) { var g0 = a / na * Math.PI * 2; v.push(cx + Math.cos(g0) * w * sw - P.jaw.x, y + h * f - P.jaw.y, cz + Math.sin(g0) * d * sw - P.jaw.z); cc.push(c0.r, c0.g, c0.b); if (e < nr && a < na) { var o0 = e * (na + 1) + a; q.push(o0, o0 + na + 1, o0 + 1, o0 + 1, o0 + na + 1, o0 + na + 2); } }
         }
-        mesh(jawG, build(v, cc, q), toothMat);
+        teethM.push(mesh(jawG, build(v, cc, q), toothMat));
       }
       /* the model's mouth is sealed by a skin stretched from lip to lip: take that (and its own little tongue) out; the hollow behind it is sewn on further down */
       var keep = [], gone = [];
@@ -1861,9 +1861,9 @@ ${S} .sw-n{font-weight:700}
         keep.push(tv[0], tv[1], tv[2]);
       }
       geo.setIndex(keep); ix = geo.index;
-      var toothMat = std('#FFFFFF', 0.22, { vertexColors: true, side: THREE.DoubleSide });
-      [-1, 1].forEach(function (sd) { tooth(sd * 1.5, 25.05, 26.3, 1.08, 0.21, 0.22, sd * 0.13, 0.12, true); });
-      [-0.98, -0.6, -0.2, 0.2, 0.6, 0.98].forEach(function (x, q) { tooth(x, 25.1, 26.36 - 0.1 * x * x, 0.46 + 0.05 * (q % 3 === 1 ? 1 : 0), 0.17, 0.11, 0, 0, false); });
+      var toothMat = std('#FFFFFF', 0.5, { vertexColors: true, side: THREE.DoubleSide });
+      [-1, 1].forEach(function (sd) { tooth(sd * 1.2, 25.05, 26.28, 0.74, 0.15, 0.16, sd * 0.06, 0.1, true); });
+      [-0.78, -0.47, -0.16, 0.16, 0.47, 0.78].forEach(function (x, q) { tooth(x, 25.1, 26.3 - 0.1 * x * x, 0.31 + 0.035 * Math.sin(q * 2.3 + 1), 0.145, 0.1, 0, 0, false); });
       /* the lip: a wet dark band, thick in front and running out into the beard at both ends; under it the chin, where the model has a hole */
       function band(parent, o, hw, yf, zf, ty, tz, col) {
         var lv = [], li = [], ln = 36, lm = 9, x, a;
@@ -2754,6 +2754,8 @@ ${S} .sw-n{font-weight:700}
       var eo = IK ? 32 : 20;   /* his ears stand a little away from the cheeks, as in the photos */ earL.rotation.set(ear.s * D, 0, (eo + ear.l) * D); earR.rotation.set(ear.s * D, 0, -(eo + ear.r) * D);
       jawG.rotation.x = clamp(P.jaw, 0, 1.15) * (MODEL ? 0.28 + 0.12 * tngIn : 0.6);
       for (var fq = 0; fq < flexM.length; fq++) flexM[fq].morphTargetInfluences[0] = jawG.rotation.x / JAWMAX;
+      /* the teeth show only in the wide smile; with the tongue hanging out they are down behind the lip, as in the photos */
+      for (fq = 0; fq < teethM.length; fq++) { teethM[fq].visible = tngIn > 0.25; teethM[fq].position.y = -0.5 * (1 - clamp((tngIn - 0.25) / 0.6, 0, 1)); }
       var tg = clamp(P.tng, 0, 1.2);
       tongueG.visible = !MODEL && tg > 0.04;
       if (MODEL) { ONE_.set(1, 1, 1); var ts = clamp(0.62 + 0.42 * tg + tl, 0.5, 1.4); tongueB.scale.set(0.94 + 0.06 * tg, ts, 0.8 + 0.2 * ts); tongueB.rotation.set(0.1 * tl + tc, 0.4 * tr * D, tr * D * 0.8);
