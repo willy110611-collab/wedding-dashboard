@@ -1549,6 +1549,7 @@ ${S} .sw-n{font-weight:700}
       });
       wetMuzzle(model, P);
       wireSpine(model, bones.torso);
+      wireFore(model, bones.FRl);
       makeFur(model);
     }
     /* the spine: the model's one torso bone is split into rump, loin and ribcage, blended over the length of the back,
@@ -1572,6 +1573,44 @@ ${S} .sw-n{font-weight:700}
       }
       g.setAttribute('skinIndex', new THREE.BufferAttribute(j2, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w2, 4));
       skin.bind(new THREE.Skeleton(bs, inv), skin.bindMatrix);
+    }
+    /* the right front leg that was broken: between upper arm and paw it has one more length than the other leg. The forearm bone is
+       split in two, FORE longer in all, the coat drawn out evenly over it, and it keeps a bend where the bone healed */
+    var FORE = 3;
+    function wireFore(model, lb) {
+      var skin = null; model.traverse(function (o) { if (o.isSkinnedMesh && !skin) skin = o; });
+      var L = IK.FR, host = L.g[1].parent, sk = skin.skeleton, t = sk.bones.indexOf(lb), nb = sk.bones.length, bs = sk.bones.slice(), inv = sk.boneInverses.map(function (m) { return m.clone(); });
+      var M = L.B.clone().lerp(L.C, 0.5), g4 = grp(host, M.x, M.y, M.z), b = new THREE.Bone(); root.updateMatrixWorld(true);
+      g4.add(b); b.updateMatrixWorld(true); bs.push(b); inv.push(new THREE.Matrix4().copy(b.matrixWorld).invert().multiply(lb.matrixWorld).multiply(sk.boneInverses[t]));
+      L.g.push(g4); L.b0 = L.b; L.half = (L.b + FORE) / 2;
+      /* bind space -> the legs' frame, to know how far down the forearm each hair root sits */
+      var toHost = new THREE.Matrix4().copy(host.matrixWorld).invert().multiply(lb.matrixWorld).multiply(sk.boneInverses[t]).multiply(skin.bindMatrix), v = new THREE.Vector3(), ax = L.C.clone().sub(L.B), len2 = ax.lengthSq();
+      var g = skin.geometry, P0 = g.attributes.position, J = g.attributes.skinIndex, Wt = g.attributes.skinWeight, n = P0.count, j2 = new Uint16Array(n * 4), w2 = new Float32Array(n * 4), G = ['getX', 'getY', 'getZ', 'getW'];
+      for (var i = 0; i < n; i++) {
+        var E = [], q, sum = 0;
+        for (q = 0; q < 4; q++) {
+          var w = Wt[G[q]](i), j = J[G[q]](i); if (w <= 0) continue;
+          if (j === t) { v.fromBufferAttribute(P0, i).applyMatrix4(toHost).sub(L.B); var k = clamp((v.dot(ax) / len2 - 0.3) / 0.4, 0, 1); k = k * k * (3 - 2 * k); E.push([w * (1 - k), t], [w * k, nb]); } else E.push([w, j]);
+        }
+        E.sort(function (x, y) { return y[0] - x[0]; }); E = E.slice(0, 4); E.forEach(function (e) { sum += e[0]; });
+        for (q = 0; q < E.length; q++) { j2[i * 4 + q] = E[q][1]; w2[i * 4 + q] = E[q][0] / sum; }
+      }
+      g.setAttribute('skinIndex', new THREE.BufferAttribute(j2, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w2, 4));
+      skin.bind(new THREE.Skeleton(bs, inv), skin.bindMatrix);
+    }
+    /* the loose lower half: a small pendulum that lags behind the turning forearm and drops when the leg is lifted (degrees, + = forward) */
+    function foreSwing(L) {
+      kP.copy(L.g[2].position).sub(L.g[1].position); var th = Math.atan2(kP.z, -kP.y) / D, y = L.g[1].position.y, dt = Math.min(DT, 0.05);
+      if (L.ph === undefined || !(dt > 0)) { L.ph = th; L.pv = 0; L.py = y; L.sw = L.sw || 0; return; }
+      var vy = clamp((y - L.py) / dt, -60, 60), e = th - 0.45 * vy - L.ph; L.py = y; e -= 360 * Math.round(e / 360);
+      L.pv += (190 * e - 7.5 * L.pv) * dt; L.pv = clamp(L.pv, -900, 900); L.ph += L.pv * dt;
+      e = L.ph - th; e -= 360 * Math.round(e / 360); L.sw = clamp(e, -30, 30); L.ph = th + L.sw;
+    }
+    /* elbow and wrist are placed: bend the forearm between them at the old break, the upper half forward, the lower half dropping */
+    function foreBend(L) {
+      var a = L.bk / 2 * D, q = L.g[1].quaternion; kX.set(1, 0, 0).applyQuaternion(q);
+      L.g[3].quaternion.setFromAxisAngle(kX, a).multiply(q); q.premultiply(qS.setFromAxisAngle(kX, -a));
+      L.g[3].position.copy(L.g[2].position).addScaledVector(kP.copy(L.d[1]).applyQuaternion(L.g[3].quaternion), -0.5);
     }
     /* a point of the ribcage at rest (from the hip pivot) -> where the bent spine carries it */
     function chestPt(v) { return v.sub(SC).applyQuaternion(chestG.quaternion).add(SC).sub(SL).applyQuaternion(loinG.quaternion).add(SL).applyQuaternion(torso.quaternion).add(torso.position); }
@@ -1812,15 +1851,19 @@ ${S} .sw-n{font-weight:700}
     function aim(g, at, rest, dir) { g.position.copy(at); basis(rest, mA).transpose(); basis(dir, mB).multiply(mA); g.quaternion.setFromRotationMatrix(mB); }
     function legIK(n, u, k, a, plant) {
       var L = IK[n], l = L.H / 2, ga = n === 'FR' ? GA * RG : GA, held = L.front && L.side < 0 ? (1 - clamp(Pf.frp, 0, 1)) * (1 - ga) : 0, gf = GF[n], gnd = 1.3 - RP, up = clamp((Math.cos(Pf.roll * D) - 0.55) / 0.35, 0, 1);   /* 1 on his feet .. 0 lying on his side */
+      if (L.half) {   /* the forearm bone is broken through: the lower half hangs from the break and swings after the leg; on the ground the floor holds it straighter */
+        var lo = clamp((1 - clamp(plant, 0, 1) * (1 - held) * up * (1 - clamp(Pf.lift / 8, 0, 1))) * (1 - ga) + ga * 0.6 * clamp(gf[1] / 4, 0, 1), 0, 1) * (1 - 0.5 * clamp(Pf.fr, 0, 1)); L.lo = L.lo === undefined || !(DT > 0) ? lo : L.lo + (lo - L.lo) * (1 - Math.exp(-DT * 18));
+        L.bk = clamp(20 + 54 * L.lo - (L.sw || 0) * (0.15 + 0.85 * L.lo), 4, 98); L.b = 2 * L.half * Math.cos(L.bk / 2 * D);
+      }
       kH.copy(L.A).sub(IK.T); if (L.front) chestPt(kH); else kH.applyQuaternion(torso.quaternion).add(torso.position);
       /* where the paw wants to be: under its own joint, swung by the pose's angles */
       kE.set(L.E.x + L.side * 2 * l * Math.sin(a * D), kH.y - L.H + 2 * l - l * Math.cos(u * D) - l * Math.cos((u - k) * D), kH.z + L.E.z - L.A.z + l * Math.sin(u * D) + l * Math.sin((u - k) * D));
       if (n === 'FL') kE.x += (0.4 - L.E.x) * plant;                       /* the good front leg stands under the middle of his chest */
-      if (held) { kE.y += 6.4 * held; kE.z += 6.4 * held; kE.x -= 0.9 * held; plant *= 1 - held; }
+      if (held) { kE.y += 5 * held; kE.z += 8.4 * held; kE.x -= 0.9 * held; plant *= 1 - held; }
       plant *= (1 - clamp(Pf.lift / 8, 0, 1)) * up;
       kE.y += (gnd - kE.y) * plant;
       var fold = clamp(1 - (kH.y - gnd) / L.H, 0, 1), phi;                  /* 0 standing .. 1 body on the floor */
-      if (L.front) phi = plant * 58 * clamp((fold - 0.35) / 0.3, 0, 1) - (1 - plant) * (held ? 34 + 0.25 * k : 0.55 * Math.max(0, k));
+      if (L.front) phi = plant * 58 * clamp((fold - 0.35) / 0.3, 0, 1) - (1 - plant) * (held ? 24 + 0.25 * k : (L.half ? 0.3 : 0.55) * Math.max(0, k));
       else phi = plant * 60 * clamp(fold / 0.5, 0, 1) - (1 - plant) * 0.2 * Math.max(0, k) + (L.side < 0 ? (1 - clamp(Pf.hrp, 0, 1)) * 80 : 0);
       if (ga > 0) { kE.z += (L.E.z + gf[0] - kE.z) * ga; kE.y += (gnd - Math.max(0, Pf.lift) + gf[1] - kE.y) * ga; phi += (gf[2] - phi) * ga; }
       if (!ga) kE.y += Math.max(0, gnd - kE.y) * up;
@@ -1828,12 +1871,12 @@ ${S} .sw-n{font-weight:700}
       var fs = L.front ? 0 : clamp((fold - 0.12) / 0.45, 0, 1); fs = plant * (1 - ga) * fs * fs * (3 - 2 * fs); kE.z += 1.6 * fs;
       /* two bones and a joint limit: stifle and elbow never fold tighter than a dog's (about 50 degrees each), the hock not under 42.
          If the paw is asked too close, the hock / wrist moves out along the floor instead; if the sole asks too much of the hock, the heel lifts */
-      var th = L.t0 + phi * D, pl = L.d[2].length(), free = n === 'FR', mn = free ? Math.abs(L.a - L.b) + 1.6 : Math.sqrt(L.a * L.a + L.b * L.b - 2 * L.a * L.b * Math.cos((L.front ? 52 : 50) * D)), bend = L.front ? -1 : 1, it, d, dm, ca, sa_, pn, t2;
+      var th = L.t0 + phi * D, pl = L.d[2].length(), mn = Math.sqrt(L.a * L.a + L.b * L.b - 2 * L.a * L.b * Math.cos((L.front ? 52 : 50) * D)), bend = L.front ? -1 : 1, it, d, dm, ca, sa_, pn, t2;
       for (it = 0; it < 4; it++) {
         kP.set(L.d[2].x, -Math.cos(th) * pl, Math.sin(th) * pl); kC.copy(kE).sub(kP);
         kD.copy(kC).sub(kH); d = kD.length();
         if (!it) { t2 = kD.z < (L.front ? -2 : -3 * fs) ? -1 : 1; L.sg = L.sg === undefined ? t2 : L.sg + (t2 - L.sg) * (1 - Math.exp(-DT * 12)); }   /* which way the paw gives way, changed over a few frames */
-        if (!free && d < mn) { d = mn * mn - kD.y * kD.y - kD.x * kD.x; if (d > 0) { kC.z = kH.z + L.sg * Math.sqrt(d); kE.copy(kC).add(kP); } kD.copy(kC).sub(kH); d = kD.length(); }
+        if (d < mn) { d = mn * mn - kD.y * kD.y - kD.x * kD.x; if (d > 0) { kC.z = kH.z + L.sg * Math.sqrt(d); kE.copy(kC).add(kP); } kD.copy(kC).sub(kH); d = kD.length(); }
         dm = clamp(d, mn, L.a + L.b - 0.12); kD.multiplyScalar(1 / (d || 1)); kC.copy(kH).addScaledVector(kD, dm);
         ca = clamp((L.a * L.a + dm * dm - L.b * L.b) / (2 * L.a * dm), -1, 1); sa_ = Math.sqrt(1 - ca * ca); pn = Math.hypot(kD.y, kD.z) || 1;
         kB.copy(kH).addScaledVector(kD, L.a * ca); t2 = 0.42 * fs; kB.y += bend * L.a * sa_ * Math.cos(t2) * kD.z / pn; kB.z -= bend * L.a * sa_ * Math.cos(t2) * kD.y / pn; kB.x += L.side * L.a * sa_ * Math.sin(t2);   /* stifle bends forward, elbow back */
@@ -1843,6 +1886,7 @@ ${S} .sw-n{font-weight:700}
       kB.y += Math.max(0, gnd + 0.6 - kB.y) * up;
       aim(L.g[2], kC, L.d[2], kP); kD.copy(kB).sub(kH); aim(L.g[0], kH, L.d[0], kD); kD.copy(kC).sub(kB); aim(L.g[1], kB, L.d[1], kD);
       var fr = n === 'HR' ? Math.max(Pf.fr, 1 - Pf.hrp) : Pf.fr; if (fr > 0.01) legLoose(n, L, clamp(fr, 0, 1));
+      if (L.half) { foreSwing(L); foreBend(L); }
     }
     /* legs that carry no weight (on his back): turned joint by joint like a real dog's, inside the joints' range.
        hind [femur, stifle, hock, fall, open], front [upper arm, elbow, wrist bend, fall, open]; femur / upper arm: degrees forward from straight
@@ -1858,7 +1902,7 @@ ${S} .sw-n{font-weight:700}
       kC.copy(kH);
       for (i = 0; i < 3; i++) {
         qS.setFromAxisAngle(vX1, Math.atan2(L.d[i].z, -L.d[i].y) - th[i] * D).premultiply(qF);
-        L.g[i].quaternion.slerp(qS, w); L.g[i].position.copy(kC); kC.add(kP.copy(L.d[i]).applyQuaternion(L.g[i].quaternion));
+        L.g[i].quaternion.slerp(qS, w); L.g[i].position.copy(kC); kP.copy(L.d[i]); if (i === 1 && L.half) kP.multiplyScalar(L.b / L.b0); kC.add(kP.applyQuaternion(L.g[i].quaternion));
       }
     }
     function looseStep() {
@@ -2781,12 +2825,13 @@ ${S} .sw-n{font-weight:700}
       },
       play: function (name, arg) { if (!dead && !reduce && Bh[name]) { carrying = false; start(name, arg); } },
       /* dev: joint angles of each leg in degrees: [upper bone forward of straight down (seen from the trunk), knee / elbow, hock / wrist, sideways lean of the upper bone] */
+      fore: function () { var L = IK.FR; return [Math.round(L.bk), Math.round(L.sw), Math.round(L.lo * 100)]; },
       joints: function () {
         var o = {}, q = new THREE.Quaternion(), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], R = 180 / Math.PI;
         Object.keys(LOOSE).forEach(function (n) {
           var L = IK[n]; q.copy(torso.quaternion); if (L.front) q.multiply(loinG.quaternion).multiply(chestG.quaternion); q.invert();
-          v.forEach(function (e, i) { e.copy(L.d[i]).applyQuaternion(L.g[i].quaternion).applyQuaternion(q); });
-          o[n] = [Math.atan2(v[0].z, -v[0].y) * R, 180 - v[0].angleTo(v[1]) * R, 180 - v[1].angleTo(v[2]) * R, L.side * Math.asin(clamp(v[0].x / v[0].length(), -1, 1)) * R].map(Math.round);
+          v.length = 3; v.forEach(function (e, i) { e.copy(L.d[i]).applyQuaternion(L.g[i].quaternion).applyQuaternion(q); }); if (L.half) v[3] = L.d[1].clone().applyQuaternion(L.g[3].quaternion).applyQuaternion(q);
+          o[n] = [Math.atan2(v[0].z, -v[0].y) * R, 180 - v[0].angleTo(v[1]) * R, 180 - (L.half ? v[3] : v[1]).angleTo(v[2]) * R, L.side * Math.asin(clamp(v[0].x / v[0].length(), -1, 1)) * R].map(Math.round);
         });
         return o;
       },
